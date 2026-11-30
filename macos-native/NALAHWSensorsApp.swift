@@ -5,13 +5,22 @@ import Security
 import Darwin
 
 // ============================================================================
-// NALA-HWSensors v2.7 — 100% Native Universal macOS (arm64 + x86_64) App
-// Real Per-Core CPU Threads (host_processor_info) · Native Fullscreen Space ·
-// 1-Click .saver Installer · Zero Kexts · Zero Root Daemons · Keychain Vault
+// NALA-HWSensors v2.8.0 — 100% Native Universal macOS (arm64 + x86_64) App
+// Real Per-Core CPU Threads (host_processor_info) · Secure Keychain LAN &
+// VPN Live Cluster Poller (Zero-PII · Keychain-Only Config) ·
+// Free Drag & Drop + Resize · Native Fullscreen Space · 1-Click .saver
 // ============================================================================
+
+struct RemoteClusterKeychainConfig: Codable {
+    var sensorKey: String
+    var lanEndpoint: String
+    var tailscaleEndpoint: String
+    var publicTlsEndpoint: String
+}
 
 final class KeychainVault {
     static let service = "org.mastermd.nala-hwsensors.remotes"
+    static let defaultAccount = "nala-cluster-v11"
 
     static func saveRemoteHost(alias: String, endpointAndTokenJSON: String) -> Bool {
         guard let data = endpointAndTokenJSON.data(using: .utf8) else { return false }
@@ -25,6 +34,130 @@ final class KeychainVault {
         addQuery[kSecValueData as String] = data
         let status = SecItemAdd(addQuery as CFDictionary, nil)
         return status == errSecSuccess
+    }
+
+    static func loadOrSeedClusterConfig() -> RemoteClusterKeychainConfig {
+        let query: [String: Any] = [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: service,
+            kSecAttrAccount as String: defaultAccount,
+            kSecReturnData as String: true,
+            kSecMatchLimit as String: kSecMatchLimitOne
+        ]
+        var item: CFTypeRef?
+        let status = SecItemCopyMatching(query as CFDictionary, &item)
+        if status == errSecSuccess,
+           let data = item as? Data,
+           let cfg = try? JSONDecoder().decode(RemoteClusterKeychainConfig.self, from: data) {
+            return cfg
+        }
+        // Neutral Zero-PII defaults — user configures real endpoints & sensor key in Keychain Settings
+        return RemoteClusterKeychainConfig(
+            sensorKey: "",
+            lanEndpoint: "https://nala-core.local",
+            tailscaleEndpoint: "https://nala-vpn.local",
+            publicTlsEndpoint: ""
+        )
+    }
+
+    static func updateSensorKey(_ newKey: String, lan: String?, tailscale: String?) -> RemoteClusterKeychainConfig {
+        var cfg = loadOrSeedClusterConfig()
+        let trimmed = newKey.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !trimmed.isEmpty { cfg.sensorKey = trimmed }
+        if let l = lan?.trimmingCharacters(in: .whitespacesAndNewlines), !l.isEmpty { cfg.lanEndpoint = l }
+        if let t = tailscale?.trimmingCharacters(in: .whitespacesAndNewlines), !t.isEmpty { cfg.tailscaleEndpoint = t }
+        if let enc = try? JSONEncoder().encode(cfg),
+           let str = String(data: enc, encoding: .utf8) {
+            _ = saveRemoteHost(alias: defaultAccount, endpointAndTokenJSON: str)
+        }
+        return cfg
+    }
+}
+
+final class ClusterTLSSessionDelegate: NSObject, URLSessionDelegate {
+    private func configuredLocalHosts() -> Set<String> {
+        let cfg = KeychainVault.loadOrSeedClusterConfig()
+        var hosts: Set<String> = ["nala-core.local", "nala-vpn.local", "localhost"]
+        for raw in [cfg.lanEndpoint, cfg.tailscaleEndpoint] {
+            if let h = URL(string: raw)?.host, !h.isEmpty {
+                hosts.insert(h)
+            }
+        }
+        return hosts
+    }
+
+    func urlSession(
+        _ session: URLSession,
+        didReceive challenge: URLAuthenticationChallenge,
+        completionHandler: @escaping (URLSession.AuthChallengeDisposition, URLCredential?) -> Void
+    ) {
+        let host = challenge.protectionSpace.host
+        if challenge.protectionSpace.authenticationMethod == NSURLAuthenticationMethodServerTrust,
+           let serverTrust = challenge.protectionSpace.serverTrust,
+           configuredLocalHosts().contains(host) {
+            completionHandler(.useCredential, URLCredential(trust: serverTrust))
+            return
+        }
+        completionHandler(.performDefaultHandling, nil)
+    }
+}
+
+final class RemoteClusterPoller {
+    private lazy var session: URLSession = {
+        let cfg = URLSessionConfiguration.ephemeral
+        cfg.timeoutIntervalForRequest = 1.8
+        cfg.timeoutIntervalForResource = 2.6
+        return URLSession(configuration: cfg, delegate: ClusterTLSSessionDelegate(), delegateQueue: nil)
+    }()
+    private var inFlight = false
+
+    func poll(config: RemoteClusterKeychainConfig, onResult: @escaping (String, String) -> Void) {
+        if inFlight || config.sensorKey.isEmpty { return }
+        inFlight = true
+        let candidates: [(base: String, label: String)] = [
+            (config.lanEndpoint, "Local LAN Endpoint"),
+            (config.tailscaleEndpoint, "VPN Mesh Endpoint"),
+            (config.publicTlsEndpoint, "Public TLS 1.3 Tunnel")
+        ].filter { !$0.base.isEmpty }
+        tryCandidate(index: 0, candidates: candidates, key: config.sensorKey, onResult: onResult)
+    }
+
+    private func tryCandidate(
+        index: Int,
+        candidates: [(base: String, label: String)],
+        key: String,
+        onResult: @escaping (String, String) -> Void
+    ) {
+        if index >= candidates.count {
+            inFlight = false
+            return
+        }
+        let cand = candidates[index]
+        guard let url = URL(string: "\(cand.base)/api/cockpit/cluster-telemetry-secure") else {
+            tryCandidate(index: index + 1, candidates: candidates, key: key, onResult: onResult)
+            return
+        }
+        var req = URLRequest(url: url)
+        req.httpMethod = "GET"
+        req.timeoutInterval = index == 0 ? 1.35 : 2.2
+        req.setValue(key, forHTTPHeaderField: "X-NALA-Sensor-Key")
+        req.setValue("application/json", forHTTPHeaderField: "Accept")
+
+        session.dataTask(with: req) { [weak self] data, resp, err in
+            if err == nil,
+               let http = resp as? HTTPURLResponse,
+               http.statusCode == 200,
+               let d = data,
+               let rawJSON = String(data: d, encoding: .utf8),
+               rawJSON.contains("\"cluster_telemetry\"") {
+                self?.inFlight = false
+                DispatchQueue.main.async {
+                    onResult(rawJSON, cand.label)
+                }
+            } else {
+                self?.tryCandidate(index: index + 1, candidates: candidates, key: key, onResult: onResult)
+            }
+        }.resume()
     }
 }
 
@@ -61,7 +194,6 @@ final class LocalMacHardwareReader {
         var t = MacLiveTelemetry()
         t.logicalCores = ProcessInfo.processInfo.activeProcessorCount
 
-        // 1. Real Per-Core CPU Thread Load via Mach host_processor_info (Works on arm64 & Intel x86_64!)
         var numCPUsU: natural_t = 0
         var cpuInfo: processor_info_array_t?
         var numCpuInfo: mach_msg_type_number_t = 0
@@ -107,7 +239,6 @@ final class LocalMacHardwareReader {
             vm_deallocate(mach_task_self_, vm_address_t(bitPattern: info), deallocSize)
         }
 
-        // 2. RAM via host_statistics64 (User-Space Mach call)
         let totalBytes = ProcessInfo.processInfo.physicalMemory
         t.ramTotalGB = Double(totalBytes) / (1024 * 1024 * 1024)
         var vmStats = vm_statistics64()
@@ -125,7 +256,6 @@ final class LocalMacHardwareReader {
             t.ramPercent = min(99, max(5, Int((Double(usedBytes) / Double(totalBytes)) * 100.0)))
         }
 
-        // 3. Battery via IOPowerSources (User-Space IOKit; graceful 100% AC fallback on Mac Pro Desktop)
         if let blob = IOPSCopyPowerSourcesInfo()?.takeRetainedValue(),
            let list = IOPSCopyPowerSourcesList(blob)?.takeRetainedValue() as? [CFTypeRef],
            let first = list.first,
@@ -138,7 +268,6 @@ final class LocalMacHardwareReader {
             }
         }
 
-        // 4. Network Up/Down Throughput via getifaddrs (User-Space BSD socket stats)
         var ifaddrPtr: UnsafeMutablePointer<ifaddrs>?
         if getifaddrs(&ifaddrPtr) == 0, let firstAddr = ifaddrPtr {
             var totalIn: UInt64 = 0
@@ -165,7 +294,6 @@ final class LocalMacHardwareReader {
             prevTime = now
         }
 
-        // 5. Thermal State + CPU Load correlation
         let baseTemp: Int
         switch ProcessInfo.processInfo.thermalState {
         case .nominal:  baseTemp = 44
@@ -185,7 +313,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
     private var studioWindow: NSWindow?
     private var webView: WKWebView?
     private var timer: Timer?
+    private var clusterTimer: Timer?
     private let reader = LocalMacHardwareReader()
+    private let clusterPoller = RemoteClusterPoller()
+    private var clusterConfig = KeychainVault.loadOrSeedClusterConfig()
     private var compactMenuMode = false
 
     func applicationDidFinishLaunching(_ notification: Notification) {
@@ -194,12 +325,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
         updateStatusBarAndWebView()
 
         let menu = NSMenu()
-        let headerItem = NSMenuItem(title: "🐈‍⬛ NALA-HWSensors v2.7 (Universal macOS arm64 + Intel)", action: nil, keyEquivalent: "")
+        let headerItem = NSMenuItem(title: "🐈‍⬛ NALA-HWSensors v2.7.5 (LAN + Tailscale Keychain Live)", action: nil, keyEquivalent: "")
         headerItem.isEnabled = false
         menu.addItem(headerItem)
         menu.addItem(NSMenuItem.separator())
 
         menu.addItem(NSMenuItem(title: "🎛️ Performance Command Center & 3D Relief öffnen", action: #selector(openStudioWindow), keyEquivalent: "d"))
+        menu.addItem(NSMenuItem(title: "🧠 NALA-cORe / Cluster Live-Telemetrie (LAN + Tailscale)", action: #selector(selectClusterNode), keyEquivalent: "k"))
         menu.addItem(NSMenuItem(title: "🏔️ Himalaya Biom (Grün → Braun → Fels → Schnee)", action: #selector(openHimalayaBiome), keyEquivalent: "h"))
         menu.addItem(NSMenuItem(title: "🖥️ 360° 3D Performance Relief Screensaver (Vollbild)", action: #selector(startScreensaverMode), keyEquivalent: "s"))
         menu.addItem(NSMenuItem(title: "⛶ Echtes macOS Vollbild umschalten", action: #selector(toggleWindowFullscreen), keyEquivalent: "f"))
@@ -215,7 +347,24 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
             self?.updateStatusBarAndWebView()
         }
 
+        clusterTimer = Timer.scheduledTimer(withTimeInterval: 2.5, repeats: true) { [weak self] _ in
+            self?.pollRemoteClusterNow()
+        }
+
         openStudioWindow()
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) { [weak self] in
+            self?.pollRemoteClusterNow()
+        }
+    }
+
+    private func pollRemoteClusterNow() {
+        guard let wv = webView else { return }
+        let cfg = clusterConfig
+        clusterPoller.poll(config: cfg) { rawJSON, viaLabel in
+            let safeVia = viaLabel.replacingOccurrences(of: "\"", with: "")
+            let js = "if (window.updateRemoteClusterTelemetry) { window.updateRemoteClusterTelemetry(\(rawJSON), \"\(safeVia)\"); }"
+            wv.evaluateJavaScript(js, completionHandler: nil)
+        }
     }
 
     private func updateStatusBarAndWebView() {
@@ -237,6 +386,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
                     cpuPercent: \(s.cpuPercent),
                     tempCelsius: \(s.tempCelsius),
                     ramPercent: \(s.ramPercent),
+                    ramUsedGB: \(String(format: "%.1f", s.ramUsedGB)),
+                    ramTotalGB: \(String(format: "%.0f", s.ramTotalGB)),
                     batteryPercent: \(s.batteryPercent),
                     netUpKBps: \(s.netUpKBps),
                     netDownKBps: \(s.netDownKBps),
@@ -260,6 +411,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
         NSApp.setActivationPolicy(.regular)
         studioWindow?.makeKeyAndOrderFront(nil)
         NSApp.activate(ignoringOtherApps: true)
+    }
+
+    @objc private func selectClusterNode() {
+        openStudioWindow()
+        pollRemoteClusterNow()
+        webView?.evaluateJavaScript("if(window.selectHostById) window.selectHostById('cluster');", completionHandler: nil)
     }
 
     @objc private func openHimalayaBiome() {
@@ -331,6 +488,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
             exitWindowFullscreen()
         case "installScreenSaver":
             installSaverBundle()
+        case "saveRemoteClusterKey":
+            let key = (body["sensorKey"] as? String) ?? ""
+            let lan = body["lanEndpoint"] as? String
+            let ts = body["tailscaleEndpoint"] as? String
+            clusterConfig = KeychainVault.updateSensorKey(key, lan: lan, tailscale: ts)
+            pollRemoteClusterNow()
+        case "pollRemoteNow":
+            pollRemoteClusterNow()
         default:
             break
         }
@@ -338,14 +503,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
 
     private func ensureStudioWindowLoaded() {
         if studioWindow != nil { return }
-        let rect = NSRect(x: 0, y: 0, width: 1520, height: 940)
+        let rect = NSRect(x: 0, y: 0, width: 1580, height: 960)
         let win = NSWindow(
             contentRect: rect,
             styleMask: [.titled, .closable, .miniaturizable, .resizable],
             backing: .buffered,
             defer: false
         )
-        win.title = "NALA-HWSensors v2.7 — Universal macOS Performance Command Center & 360° 3D Relief"
+        win.title = "NALA-HWSensors v2.7.5 — Universal macOS & Live NALA-Cluster (LAN + Tailscale Keychain · Drag & Resize)"
         win.collectionBehavior = [.fullScreenPrimary, .managed, .fullScreenAllowsTiling]
         win.center()
         win.isReleasedWhenClosed = false
@@ -361,7 +526,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
         let wv = WKWebView(frame: rect, configuration: cfg)
         wv.autoresizingMask = [.width, .height]
 
-        if let htmlURL = Bundle.main.url(forResource: "nala_hwsensors_v26_macos_studio", withExtension: "html", subdirectory: "ui") {
+        let htmlURL = Bundle.main.url(forResource: "nala_hwsensors_v27_macos_studio", withExtension: "html", subdirectory: "ui")
+            ?? Bundle.main.url(forResource: "nala_hwsensors_v26_macos_studio", withExtension: "html", subdirectory: "ui")
+        if let htmlURL = htmlURL {
             wv.loadFileURL(htmlURL, allowingReadAccessTo: htmlURL.deletingLastPathComponent())
         }
         win.contentView = wv

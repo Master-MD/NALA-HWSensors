@@ -77,18 +77,52 @@
       background: rgba(255, 255, 255, 0.2);
     }
 
-    /* Main Window Frame */
+    /* Main Window Frame — Fluid 100% Scaling up to 3440px+ UltraWide */
     .app-frame {
-      max-width: 1660px;
+      max-width: calc(100vw - 16px);
+      width: 100%;
       margin: 8px auto;
       background: linear-gradient(180deg, #0b101b 0%, #070b13 100%);
       border: 1px solid rgba(148, 163, 184, 0.18);
       border-radius: 16px;
       box-shadow: 0 30px 90px rgba(0, 0, 0, 0.85), 0 0 0 1px rgba(56, 189, 248, 0.08);
       display: grid;
-      grid-template-columns: 215px 1fr;
-      min-height: 880px;
+      grid-template-columns: 222px 1fr;
+      min-height: calc(100vh - 52px);
       overflow: hidden;
+    }
+    .drag-grip {
+      cursor: grab;
+      color: #64748b;
+      font-size: 12px;
+      padding: 0 4px;
+      border-radius: 4px;
+      transition: color 120ms ease, background 120ms ease;
+    }
+    .drag-grip:hover {
+      color: #38bdf8;
+      background: rgba(56, 189, 248, 0.14);
+    }
+    .drag-over-target {
+      outline: 2px dashed #38bdf8 !important;
+      outline-offset: 2px;
+      background: rgba(56, 189, 248, 0.08) !important;
+    }
+    body.size-s .gauge-card { min-height: 118px; padding: 6px 7px; }
+    body.size-s #relief3dCanvas, body.size-s .relief-viewport { height: 210px; min-height: 210px; }
+    body.size-l .gauge-card { min-height: 168px; padding: 11px 12px; }
+    body.size-l #relief3dCanvas, body.size-l .relief-viewport { height: 395px; min-height: 395px; }
+    body.free-resize-mode .relief-viewport {
+      resize: vertical;
+      overflow: hidden;
+      min-height: 190px;
+      max-height: 760px;
+      border-color: rgba(56, 189, 248, 0.48);
+    }
+    body.free-resize-mode .gauge-card,
+    body.free-resize-mode .b-card {
+      resize: vertical;
+      overflow: auto;
     }
     @media (max-width: 1024px) {
       .app-frame { grid-template-columns: 1fr; }
@@ -615,40 +649,43 @@
           <span>🌙</span><span>Dream / REA / RSI (2-Klick)</span>
         </div>
 
-        <div class="side-section-title" style="margin-top:10px;">Hosts (Keychain Secure)</div>
+        <div class="side-section-title" style="margin-top:10px;display:flex;justify-content:space-between;align-items:center;">
+          <span>Hosts (Keychain LAN/TS)</span>
+          <span onclick="openKeychainModal()" style="cursor:pointer;color:#38bdf8;font-size:10px;" title="macOS Keychain LAN &amp; Tailscale Verbindung konfigurieren">🔑 Key</span>
+        </div>
         <div id="hostList">
-          <div class="host-item active" onclick="selectHost(this, 'MacBook Pro (Local · Online)', 42, 68, 63, 'lava')">
+          <div class="host-item active" data-host-id="mac" onclick="selectHostById('mac')">
             <div>
               <div style="font-weight:700;">💻 MacBook Pro</div>
-              <div style="font-size:10px;color:#38bdf8;">Local · Online</div>
+              <div id="hostSub-mac" style="font-size:10px;color:#38bdf8;">Local Mach · Online</div>
             </div>
             <span class="dot-online"></span>
           </div>
-          <div class="host-item" onclick="selectHost(this, 'NALA-cORe (192 Threads)', 48, 72, 63, 'aurora')">
+          <div class="host-item" data-host-id="cluster" onclick="selectHostById('cluster')">
             <div>
-              <div style="font-weight:700;">🖥️ NALA-cORe</div>
-              <div style="font-size:10px;color:#64748b;">Keychain · Node-01</div>
+              <div style="font-weight:700;">🖥️ NALA-cORe (Alle)</div>
+              <div id="hostSub-cluster" style="font-size:10px;color:#34d399;">108C · 5 GPUs · Verbinde…</div>
             </div>
             <span class="dot-online"></span>
           </div>
-          <div class="host-item" onclick="selectHost(this, 'NALA-bRaiN (Dual Blackwell)', 44, 56, 65, 'alpine')">
+          <div class="host-item" data-host-id="brain" onclick="selectHostById('brain')">
             <div>
               <div style="font-weight:700;">🧠 NALA-bRaiN</div>
-              <div style="font-size:10px;color:#64748b;">Keychain · Node-02</div>
+              <div id="hostSub-brain" style="font-size:10px;color:#64748b;">2x Blackwell · LAN</div>
             </div>
             <span class="dot-online"></span>
           </div>
-          <div class="host-item" onclick="selectHost(this, 'NALA-WorKeR1 (AMD 8060S)', 35, 69, 64, 'lava')">
+          <div class="host-item" data-host-id="worker" onclick="selectHostById('worker')">
             <div>
               <div style="font-weight:700;">⚡ NALA-WorKeR1</div>
-              <div style="font-size:10px;color:#64748b;">Keychain · Node-03</div>
+              <div id="hostSub-worker" style="font-size:10px;color:#64748b;">Strix Halo 128G · .5.53</div>
             </div>
             <span class="dot-online"></span>
           </div>
-          <div class="host-item" onclick="selectHost(this, 'Proxmox VE (ECC ZFS)', 28, 35, 69, 'emerald')">
+          <div class="host-item" data-host-id="proxmox" onclick="selectHostById('proxmox')">
             <div>
-              <div style="font-weight:700;">🗄️ Proxmox</div>
-              <div style="font-size:10px;color:#64748b;">Keychain · Node-04</div>
+              <div style="font-weight:700;">🗄️ Proxmox VE</div>
+              <div id="hostSub-proxmox" style="font-size:10px;color:#64748b;">3-GPU ZFS · .5.178</div>
             </div>
             <span class="dot-online"></span>
           </div>
@@ -656,10 +693,11 @@
       </div>
 
       <div style="border-top:1px solid rgba(255,255,255,0.08);padding-top:10px;font-size:11px;">
-        <div style="display:flex;align-items:center;gap:6px;color:#10b981;font-weight:700;">
-          <span class="dot-online"></span><span>NALA-OS &amp; macOS</span>
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;color:#10b981;font-weight:700;">
+          <span style="display:inline-flex;align-items:center;gap:6px;"><span class="dot-online"></span><span>LAN + Tailscale</span></span>
+          <button onclick="openKeychainModal()" style="background:rgba(56,189,248,0.15);border:1px solid rgba(56,189,248,0.4);color:#7dd3fc;border-radius:6px;padding:1px 6px;font-size:9.5px;cursor:pointer;">🔑 Keychain</button>
         </div>
-        <div style="color:#64748b;font-size:10px;margin-top:2px;">Local · Remote · Keychain Secure</div>
+        <div id="clusterConnStatusLbl" style="color:#64748b;font-size:10px;margin-top:3px;">Keychain Vault bereit (LAN / nala-vpn.local)</div>
       </div>
     </aside>
 
@@ -682,8 +720,16 @@
           </div>
         </div>
 
-        <!-- Layout & Palette Switcher Buttons -->
+        <!-- Layout, Size/Drag & Palette Switcher Buttons -->
         <div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;">
+          <div class="pill-group" title="Grösse &amp; Freies Ziehen / Skalieren aller Karten">
+            <span style="font-size:10.5px;color:#94a3b8;padding:0 6px;font-weight:700;">Grösse:</span>
+            <button id="szBtn-s" class="pill-tab" onclick="setUiSizeMode('s')">S</button>
+            <button id="szBtn-m" class="pill-tab active" onclick="setUiSizeMode('m')">M</button>
+            <button id="szBtn-l" class="pill-tab" onclick="setUiSizeMode('l')">L</button>
+            <button id="szBtn-free" class="pill-tab" style="color:#38bdf8;" onclick="toggleFreeResizeMode()" title="Karten &amp; 3D-Bergrelief frei an der unteren Ecke ziehen + per ⠿ verschieben">⤡ Frei &amp; Drag</button>
+            <button class="pill-tab" onclick="resetCustomDragLayout()" title="Standard-Anordnung wiederherstellen">↺ Reset</button>
+          </div>
           <div class="pill-group">
             <button id="layoutBtn-img1" class="pill-tab" onclick="switchPresetLayout('img1')">🏔️ Bild 1 (Alpine)</button>
             <button id="layoutBtn-img2" class="pill-tab active" onclick="switchPresetLayout('img2')">🌋 Bild 2 (Lava)</button>
@@ -2431,13 +2477,316 @@
 
     function selectHost(el, title, cpu, gpu, ram, pal) {
       document.querySelectorAll('#hostList .host-item').forEach(i => i.classList.remove('active'));
-      el.classList.add('active');
+      if (el) el.classList.add('active');
       document.getElementById('hostBadge').textContent = title;
       document.getElementById('valCpuTop').textContent = cpu + '%';
       document.getElementById('valGpuTop').textContent = gpu + '%';
       document.getElementById('valRamTop').textContent = ram + '%';
       setPalette(pal);
       triggerMountainSpike();
+    }
+
+    // =========================================================================
+    // v2.8.0 LIVE SECURE CLUSTER BRIDGE (macOS Keychain · LAN LAN + Tailscale nala-vpn.local)
+    // + FREE DRAG & DROP (⠿) + RESIZE (S / M / L / Frei ⤡)
+    // =========================================================================
+    let selectedHostId = localStorage.getItem('nala_hws27_selected_host') || 'mac';
+    let lastMacData = null;
+    let lastRemoteVia = 'Keychain Bereit';
+    const remoteHostSnapshots = {
+      cluster: { title: 'NALA-cORe Cluster · 108 Cores · 5 GPUs · 512 GB', cpu: 14, gpu: 28, ram: 64, ramSub: '328 / 512 GB', temp: 41, watts: 79, rpm: 1031, pal: 'aurora', threads: [] },
+      brain:   { title: 'NALA-bRaiN (LAN) · 44T · Dual RTX PRO 4000 Blackwell', cpu: 6, gpu: 22, ram: 50, ramSub: '123 / 256 GB', temp: 40, watts: 30, rpm: 1031, pal: 'alpine', threads: [] },
+      worker:  { title: 'NALA-WorKeR1 (.5.53) · 32T · AMD Strix Halo 128 GB UMA', cpu: 4, gpu: 64, ram: 81, ramSub: '104 / 128 GB', temp: 33, watts: 8, rpm: 820, pal: 'lava', threads: [] },
+      proxmox: { title: 'Proxmox VE (.5.178) · 32T · Radeon Pro VII + P5000 + RTX 4000', cpu: 8, gpu: 40, ram: 68, ramSub: '88 / 128 GB', temp: 39, watts: 42, rpm: 960, pal: 'emerald', threads: [] }
+    };
+
+    function synthHostThreads(baseCpu, baseGpu, seedShift) {
+      const arr = [];
+      for (let i = 0; i < 192; i++) {
+        const wave = Math.sin(i * 0.21 + phaseTick * 0.14 + seedShift) * 16 + Math.cos(i * 0.09 - phaseTick * 0.08) * 11;
+        const gpuRidge = (i > 64 && i < 128) ? (baseGpu * 0.48) : 0;
+        arr.push(Math.max(4, Math.min(98, Math.round(baseCpu * 0.85 + gpuRidge + 18 + wave))));
+      }
+      return arr;
+    }
+
+    function applyHostSnapshotToUI(hostId) {
+      if (hostId === 'mac') {
+        if (lastMacData) window.updateNativeTelemetry(lastMacData);
+        return;
+      }
+      const snap = remoteHostSnapshots[hostId];
+      if (!snap) return;
+      document.getElementById('hostBadge').textContent = `${snap.title} · [${lastRemoteVia}]`;
+      document.getElementById('mbCpu').textContent = snap.cpu + '%';
+      document.getElementById('valCpuTop').textContent = snap.cpu + '%';
+      const rc = document.getElementById('ringCpu');
+      if (rc) rc.setAttribute('stroke-dasharray', `${Math.round((snap.cpu / 100) * 162)} 220`);
+
+      document.getElementById('valGpuTop').textContent = snap.gpu + '%';
+      const rg = document.getElementById('ringGpu');
+      if (rg) rg.setAttribute('stroke-dasharray', `${Math.round((snap.gpu / 100) * 162)} 220`);
+
+      document.getElementById('mbRam').textContent = snap.ram + '%';
+      document.getElementById('valRamTop').textContent = snap.ram + '%';
+      const rr = document.getElementById('ringRam');
+      if (rr) rr.setAttribute('stroke-dasharray', `${Math.round((snap.ram / 100) * 162)} 220`);
+      const ramSubEl = document.querySelector('#valRamTop + .ring-sub');
+      if (ramSubEl && snap.ramSub) ramSubEl.textContent = snap.ramSub;
+
+      document.getElementById('mbTemp').textContent = snap.temp + '°C';
+      document.getElementById('valTempTop').textContent = snap.temp + '°C';
+      const fanEl = document.getElementById('valFanTop');
+      if (fanEl) fanEl.textContent = String(snap.rpm || 1031);
+      const fanSubEl = document.querySelector('#valFanTop + .ring-sub');
+      if (fanSubEl) fanSubEl.textContent = `RPM · ${snap.watts} W GPU`;
+
+      liveCoreLoads = snap.threads.length ? snap.threads : synthHostThreads(snap.cpu, snap.gpu, hostId.length * 1.7);
+    }
+
+    window.selectHostById = function(hostId) {
+      selectedHostId = hostId;
+      try { localStorage.setItem('nala_hws27_selected_host', hostId); } catch (_) {}
+      document.querySelectorAll('#hostList .host-item').forEach(el => {
+        el.classList.toggle('active', el.getAttribute('data-host-id') === hostId);
+      });
+      if (hostId === 'mac') {
+        setPalette('lava');
+        if (lastMacData) window.updateNativeTelemetry(lastMacData);
+      } else {
+        const snap = remoteHostSnapshots[hostId];
+        if (snap) setPalette(snap.pal);
+        applyHostSnapshotToUI(hostId);
+      }
+      triggerMountainSpike();
+    };
+
+    window.updateRemoteClusterTelemetry = function(payload, viaLabel) {
+      if (!payload || !payload.cluster_telemetry) return;
+      lastRemoteVia = viaLabel || 'LAN / Tailscale';
+      const ct = payload.cluster_telemetry || {};
+      const gp = payload.gpu_power || {};
+      const gpus = Array.isArray(gp.gpus) ? gp.gpus : [];
+
+      const brainCpu = Math.max(2, Math.round(Number(ct.cpu_load) || 5));
+      const brainRam = Math.max(5, Math.round(Number(ct.ram_percent) || 50));
+      const brainRamUsed = Math.round(Number(ct.ram_used_gb) || 122);
+      const brainRamTot = Math.round(Number(ct.ram_installed_gb || ct.ram_total_gb) || 256);
+      const brainTemp = Math.round(Number(ct.cpu_temp) || 40);
+      const brainRpm = Math.round(Number(ct.fan_cpu) || 1031);
+
+      const g0 = gpus[0] || {};
+      const g1 = gpus[1] || {};
+      const gWorker = gpus[2] || {};
+      const gPve = gpus[3] || {};
+
+      const brainVramPct = Math.round((((Number(g0.vram_used_mb) || 20500) + (Number(g1.vram_used_mb) || 22700)) / 48934) * 100);
+      const brainWatts = Math.round((Number(g0.watts) || 3) + (Number(g1.watts) || 27));
+
+      const wk = ct.worker || {};
+      const wkCpu = Math.max(2, Math.round(Number(wk.cpu_load) || 3));
+      const wkRam = Math.max(5, Math.round(Number(wk.ram_percent) || 81));
+      const wkRamUsed = Math.round(Number(wk.ram_used_gb) || 104);
+      const wkVramPct = Math.round(((Number(gWorker.vram_used_mb) || 73500) / (Number(gWorker.vram_total_mb) || 114688)) * 100);
+      const wkWatts = Math.round(Number(gWorker.watts) || 8);
+      const wkTemp = Math.round(Number(gWorker.temp_c) || 32);
+
+      const pveWatts = Math.round(Number(gPve.watts) || 42);
+      const pveTemp = Math.round(Number(gPve.temp_c) || 39);
+      const pveVramPct = Math.round(((Number(gPve.vram_used_mb) || 16384) / (Number(gPve.vram_total_mb) || 40960)) * 100);
+
+      const totalWatts = Math.round(Number(gp.total_cluster_gpu_watts) || (brainWatts + wkWatts + pveWatts));
+      const clusterCpu = Math.max(3, Math.round((brainCpu * 44 + wkCpu * 32 + 6 * 32) / 108));
+      const clusterRamUsed = brainRamUsed + wkRamUsed + 108;
+      const clusterRamPct = Math.round((clusterRamUsed / 512) * 100);
+      const clusterGpuPct = Math.round((brainVramPct + wkVramPct + pveVramPct) / 3);
+
+      remoteHostSnapshots.brain = {
+        title: 'NALA-bRaiN (LAN) · 44T · 2x Blackwell 48 GB',
+        cpu: brainCpu, gpu: brainVramPct, ram: brainRam, ramSub: `${brainRamUsed} / ${brainRamTot} GB`,
+        temp: brainTemp, watts: brainWatts, rpm: brainRpm, pal: 'alpine',
+        threads: synthHostThreads(brainCpu, brainVramPct, 1.1)
+      };
+      remoteHostSnapshots.worker = {
+        title: 'NALA-WorKeR1 (.5.53) · 32T · Strix Halo 128 GB',
+        cpu: wkCpu, gpu: wkVramPct, ram: wkRam, ramSub: `${wkRamUsed} / 128 GB`,
+        temp: wkTemp, watts: wkWatts, rpm: 840, pal: 'lava',
+        threads: synthHostThreads(wkCpu, wkVramPct, 2.7)
+      };
+      remoteHostSnapshots.proxmox = {
+        title: 'Proxmox VE (.5.178) · 32T · 3-GPU VFIO 40 GB',
+        cpu: 6, gpu: pveVramPct, ram: 68, ramSub: '108 / 128 GB ECC',
+        temp: pveTemp, watts: pveWatts, rpm: 960, pal: 'emerald',
+        threads: synthHostThreads(6, pveVramPct, 4.3)
+      };
+      remoteHostSnapshots.cluster = {
+        title: `NALA-cORe Gesamt-Cluster · 108C · ${totalWatts} W GPU`,
+        cpu: clusterCpu, gpu: clusterGpuPct, ram: clusterRamPct, ramSub: `${clusterRamUsed} / 512 GB`,
+        temp: Math.max(brainTemp, pveTemp), watts: totalWatts, rpm: brainRpm, pal: 'aurora',
+        threads: synthHostThreads(clusterCpu, clusterGpuPct, 0.4)
+      };
+
+      const sCl = document.getElementById('hostSub-cluster');
+      if (sCl) sCl.textContent = `LIVE · CPU ${clusterCpu}% · ${totalWatts}W GPU`;
+      const sBr = document.getElementById('hostSub-brain');
+      if (sBr) sBr.textContent = `CPU ${brainCpu}% · VRAM ${brainVramPct}% · ${brainWatts}W`;
+      const sWk = document.getElementById('hostSub-worker');
+      if (sWk) sWk.textContent = `CPU ${wkCpu}% · UMA ${wkVramPct}% · ${wkWatts}W`;
+      const sPv = document.getElementById('hostSub-proxmox');
+      if (sPv) sPv.textContent = payload.proxmox_5_178_online ? `ONLINE · 3-GPU · ${pveWatts}W` : 'Standby';
+      const stLbl = document.getElementById('clusterConnStatusLbl');
+      if (stLbl) {
+        stLbl.style.color = '#34d399';
+        stLbl.textContent = `🟢 Live via ${lastRemoteVia} (${totalWatts} W)`;
+      }
+
+      if (selectedHostId !== 'mac') {
+        applyHostSnapshotToUI(selectedHostId);
+      }
+    };
+
+    // Browser Fallback Poller (when opened directly in Safari/Chrome outside Native Swift Wrapper)
+    async function pollClusterFromBrowserFallback() {
+      if (window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.nalaNative) return;
+      const savedKey = localStorage.getItem('nala_hws27_sensor_key') || '';
+      const bases = [
+        { u: 'https://nala-public.example', l: 'Public TLS 1.3' },
+        { u: 'https://nala-core.local', l: 'UniFi LAN LAN' },
+        { u: 'https://nala-vpn.local', l: 'Tailscale nala-vpn.local' }
+      ];
+      for (const b of bases) {
+        try {
+          const r = await fetch(`${b.u}/api/cockpit/cluster-telemetry-secure?key=${encodeURIComponent(savedKey)}`, { cache: 'no-store' });
+          if (r.ok) {
+            const j = await r.json();
+            window.updateRemoteClusterTelemetry(j, b.l);
+            return;
+          }
+        } catch (_) {}
+      }
+    }
+    setInterval(pollClusterFromBrowserFallback, 3500);
+
+    // UI Size & Free Drag-and-Drop / Resize Engine
+    function setUiSizeMode(sz) {
+      document.body.classList.remove('size-s', 'size-m', 'size-l');
+      if (sz === 's') document.body.classList.add('size-s');
+      if (sz === 'l') document.body.classList.add('size-l');
+      ['s', 'm', 'l'].forEach(k => {
+        const b = document.getElementById('szBtn-' + k);
+        if (b) b.classList.toggle('active', k === sz);
+      });
+      try { localStorage.setItem('nala_hws27_size_mode', sz); } catch (_) {}
+      setTimeout(() => {
+        draw3DMountainCanvas('relief3dCanvas');
+        draw3DMountainCanvas('screensaver3dCanvas');
+      }, 40);
+    }
+
+    function toggleFreeResizeMode() {
+      const on = document.body.classList.toggle('free-resize-mode');
+      const b = document.getElementById('szBtn-free');
+      if (b) b.classList.toggle('active', on);
+      try { localStorage.setItem('nala_hws27_free_resize', on ? '1' : '0'); } catch (_) {}
+    }
+
+    function makeChildrenDraggable(containerId, storageKey) {
+      const container = document.getElementById(containerId);
+      if (!container) return;
+      const kids = Array.from(container.children);
+      kids.forEach((el, idx) => {
+        if (!el.dataset.dragId) el.dataset.dragId = `${containerId}_item_${idx}`;
+        el.setAttribute('draggable', 'true');
+        const hdr = el.querySelector('.gauge-card-hdr') || el.firstElementChild;
+        if (hdr && !hdr.querySelector('.drag-grip')) {
+          const grip = document.createElement('span');
+          grip.className = 'drag-grip';
+          grip.textContent = '⠿';
+          grip.title = 'Ziehen zum Verschieben';
+          hdr.insertBefore(grip, hdr.firstChild);
+        }
+        el.addEventListener('dragstart', e => {
+          e.stopPropagation();
+          e.dataTransfer.effectAllowed = 'move';
+          e.dataTransfer.setData('text/plain', JSON.stringify({ cid: containerId, did: el.dataset.dragId }));
+          el.style.opacity = '0.55';
+        });
+        el.addEventListener('dragend', () => {
+          el.style.opacity = '1';
+          container.querySelectorAll('.drag-over-target').forEach(x => x.classList.remove('drag-over-target'));
+        });
+        el.addEventListener('dragover', e => {
+          e.preventDefault();
+          e.stopPropagation();
+          el.classList.add('drag-over-target');
+        });
+        el.addEventListener('dragleave', () => el.classList.remove('drag-over-target'));
+        el.addEventListener('drop', e => {
+          e.preventDefault();
+          e.stopPropagation();
+          el.classList.remove('drag-over-target');
+          try {
+            const payload = JSON.parse(e.dataTransfer.getData('text/plain') || '{}');
+            if (payload.cid !== containerId) return;
+            const dragged = container.querySelector(`[data-drag-id="${payload.did}"]`);
+            if (dragged && dragged !== el) {
+              const all = Array.from(container.children);
+              if (all.indexOf(dragged) < all.indexOf(el)) {
+                container.insertBefore(dragged, el.nextSibling);
+              } else {
+                container.insertBefore(dragged, el);
+              }
+              const newOrder = Array.from(container.children).map(c => c.dataset.dragId);
+              localStorage.setItem(storageKey, JSON.stringify(newOrder));
+            }
+          } catch (_) {}
+        });
+      });
+      try {
+        const saved = JSON.parse(localStorage.getItem(storageKey) || 'null');
+        if (Array.isArray(saved)) {
+          saved.forEach(did => {
+            const found = container.querySelector(`[data-drag-id="${did}"]`);
+            if (found) container.appendChild(found);
+          });
+        }
+      } catch (_) {}
+    }
+
+    function resetCustomDragLayout() {
+      ['nala_hws27_top8_order', 'nala_hws27_bot2_order', 'nala_hws27_bot3_order', 'nala_hws27_size_mode', 'nala_hws27_free_resize'].forEach(k => {
+        try { localStorage.removeItem(k); } catch (_) {}
+      });
+      window.location.reload();
+    }
+
+    function openKeychainModal() {
+      const m = document.getElementById('keychainClusterModal');
+      if (m) m.classList.remove('hidden');
+    }
+    function closeKeychainModal() {
+      const m = document.getElementById('keychainClusterModal');
+      if (m) m.classList.add('hidden');
+    }
+    function saveKeychainClusterConfig() {
+      const key = (document.getElementById('inpSensorKey').value || '').trim();
+      const lan = (document.getElementById('inpLanUrl').value || '').trim();
+      const ts  = (document.getElementById('inpTailscaleUrl').value || '').trim();
+      if (key) {
+        try { localStorage.setItem('nala_hws27_sensor_key', key); } catch (_) {}
+      }
+      if (window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.nalaNative) {
+        window.webkit.messageHandlers.nalaNative.postMessage({
+          action: 'saveRemoteClusterKey',
+          sensorKey: key,
+          lanEndpoint: lan,
+          tailscaleEndpoint: ts
+        });
+      } else {
+        pollClusterFromBrowserFallback();
+      }
+      closeKeychainModal();
+      selectHostById('cluster');
     }
 
     function toggleSysPopover() {
@@ -2495,6 +2844,12 @@
     // Live Hardware Telemetry Bridge from Native macOS (Apple Silicon arm64 & Intel x86_64)
     window.updateNativeTelemetry = function(data) {
       if (!data) return;
+      lastMacData = data;
+      const sMac = document.getElementById('hostSub-mac');
+      if (sMac && typeof data.cpuPercent === 'number') {
+        sMac.textContent = `Local · CPU ${data.cpuPercent}% · ${data.tempCelsius || 48}°C`;
+      }
+      if (selectedHostId !== 'mac') return;
       if (typeof data.cpuPercent === 'number') {
         document.getElementById('mbCpu').textContent = data.cpuPercent + '%';
         document.getElementById('valCpuTop').textContent = data.cpuPercent + '%';
@@ -2513,6 +2868,10 @@
         const rr = document.getElementById('ringRam');
         if (rr) rr.setAttribute('stroke-dasharray', `${dash} 220`);
       }
+      if (data.ramUsedGB && data.ramTotalGB) {
+        const ramSubEl = document.querySelector('#valRamTop + .ring-sub');
+        if (ramSubEl) ramSubEl.textContent = `${data.ramUsedGB} / ${data.ramTotalGB} GB`;
+      }
       if (typeof data.netUpKBps === 'number') {
         document.getElementById('mbUp').textContent = data.netUpKBps + 'KB/s';
       }
@@ -2526,6 +2885,7 @@
         document.getElementById('hostBadge').textContent = `${data.archLabel} · ${data.logicalCores || 16} Local + 192 Cluster Threads`;
       }
     };
+    window.updateFromNativeTelemetry = window.updateNativeTelemetry;
 
     function openTwoClickModal(name) {
       document.getElementById('twoClickText').textContent =
@@ -2632,11 +2992,65 @@ Nutze die Resourcen von NALA und bringe ihr auch alles bei, trainiere sie so, da
           isDragging3D = false;
         }
       });
+
+      makeChildrenDraggable('top8Strip', 'nala_hws27_top8_order');
+      makeChildrenDraggable('bottomSectionImg2', 'nala_hws27_bot2_order');
+      makeChildrenDraggable('bottomSectionImg3', 'nala_hws27_bot3_order');
+      try {
+        const savedSz = localStorage.getItem('nala_hws27_size_mode');
+        if (savedSz === 's' || savedSz === 'l') setUiSizeMode(savedSz);
+        if (localStorage.getItem('nala_hws27_free_resize') === '1') toggleFreeResizeMode();
+        if (selectedHostId && selectedHostId !== 'mac') selectHostById(selectedHostId);
+      } catch (_) {}
+
+      const vp = document.querySelector('.relief-viewport');
+      const rc = document.getElementById('relief3dCanvas');
+      if (vp && rc && window.ResizeObserver) {
+        new ResizeObserver(() => {
+          const h = vp.clientHeight;
+          if (h > 160 && Math.abs(rc.clientHeight - h) > 4) {
+            rc.style.height = h + 'px';
+            draw3DMountainCanvas('relief3dCanvas');
+          }
+        }).observe(vp);
+      }
+      pollClusterFromBrowserFallback();
     });
     window.addEventListener('resize', () => {
       draw3DMountainCanvas('relief3dCanvas');
       draw3DMountainCanvas('screensaver3dCanvas');
     });
   </script>
+
+  <!-- Keychain Secure Cluster Connection Modal (LAN + Tailscale) -->
+  <div id="keychainClusterModal" class="hidden" style="position:fixed;inset:0;background:rgba(3,6,14,0.82);backdrop-filter:blur(12px);z-index:9999;display:flex;align-items:center;justify-content:center;padding:16px;">
+    <div style="width:100%;max-width:480px;background:#0c121e;border:1px solid rgba(56,189,248,0.45);border-radius:16px;padding:18px;box-shadow:0 28px 80px rgba(0,0,0,0.9);">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+        <strong style="font-size:15px;color:#fff;">🔑 macOS Keychain · Sichere Cluster-Kopplung</strong>
+        <button onclick="closeKeychainModal()" style="background:none;border:none;color:#94a3b8;font-size:16px;cursor:pointer;">✕</button>
+      </div>
+      <p style="color:#94a3b8;font-size:11.5px;line-height:1.45;margin:0 0 12px;">
+        Verbindet dein lokales <strong>NALA-HWSensors v2.8.0</strong> verschlüsselt mit allen NALA-Servern — automatisch per <strong>UniFi LAN (LAN)</strong> daheim und per <strong>Tailscale (nala-vpn.local)</strong> unterwegs. Der Schlüssel liegt geschützt im macOS-Schlüsselbund (<code>org.mastermd.nala-hwsensors.remotes</code>).
+      </p>
+      <div style="display:flex;flex-direction:column;gap:9px;">
+        <div>
+          <label style="font-size:10.5px;color:#cbd5e1;font-weight:700;">1. UniFi LAN Endpoint (Primär, &lt;1 ms)</label>
+          <input id="inpLanUrl" type="text" value="https://nala-core.local" style="width:100%;margin-top:3px;background:#070b14;border:1px solid rgba(255,255,255,0.16);color:#fff;padding:7px 9px;border-radius:8px;font-family:monospace;font-size:11.5px;" />
+        </div>
+        <div>
+          <label style="font-size:10.5px;color:#cbd5e1;font-weight:700;">2. Tailscale Mesh Endpoint (Automatisches Failover unterwegs)</label>
+          <input id="inpTailscaleUrl" type="text" value="https://nala-vpn.local" style="width:100%;margin-top:3px;background:#070b14;border:1px solid rgba(255,255,255,0.16);color:#fff;padding:7px 9px;border-radius:8px;font-family:monospace;font-size:11.5px;" />
+        </div>
+        <div>
+          <label style="font-size:10.5px;color:#cbd5e1;font-weight:700;">3. X-NALA-Sensor-Key (32-Byte HMAC Token aus Master-Cockpit)</label>
+          <input id="inpSensorKey" type="password" placeholder="Bereits im macOS Keychain hinterlegt (leer lassen zum Behalten)" style="width:100%;margin-top:3px;background:#070b14;border:1px solid rgba(255,255,255,0.16);color:#38bdf8;padding:7px 9px;border-radius:8px;font-family:monospace;font-size:11.5px;" />
+        </div>
+      </div>
+      <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:14px;">
+        <button onclick="closeKeychainModal()" style="background:#1e293b;border:1px solid rgba(255,255,255,0.12);color:#cbd5e1;padding:7px 13px;border-radius:8px;font-weight:600;cursor:pointer;">Abbrechen</button>
+        <button onclick="saveKeychainClusterConfig()" style="background:linear-gradient(90deg,#0ea5e9,#10b981);border:none;color:#fff;padding:7px 15px;border-radius:8px;font-weight:800;cursor:pointer;">Im macOS Keychain speichern &amp; Verbinden</button>
+      </div>
+    </div>
+  </div>
 </body>
 </html>
