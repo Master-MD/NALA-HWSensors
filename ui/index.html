@@ -1,0 +1,2431 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' data: blob:; img-src 'self' data: blob:; connect-src 'self' http://127.0.0.1:* https://127.0.0.1:*;" />
+  <title>NALA-HWSensors v3.0 — Native Hardware Monitor & 3D Performance Relief</title>
+  <style>
+    :root {
+      --bg-base: #050811;
+      --bg-panel: rgba(11, 16, 29, 0.90);
+      --bg-card: rgba(15, 22, 38, 0.86);
+      --border-subtle: rgba(148, 163, 184, 0.16);
+      --border-glow: rgba(56, 189, 248, 0.42);
+      --text-main: #f1f5f9;
+      --text-muted: #94a3b8;
+      --accent: #38bdf8;
+      --accent-green: #10b981;
+      --accent-amber: #f59e0b;
+      --accent-purple: #a855f7;
+      --accent-rose: #f43f5e;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: radial-gradient(circle at 18% 10%, #0f1c32 0%, #070b14 55%, #03050a 100%);
+      color: var(--text-main);
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Inter", system-ui, sans-serif;
+      font-size: 12px;
+      min-height: 100vh;
+      overflow-x: hidden;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    button, select, input {
+      font-family: inherit;
+      -webkit-appearance: none;
+      appearance: none;
+    }
+
+    /* =====================================================================
+       1. SINGLE-ROW TOP MENUBAR (NEVER WRAPS, NEVER OVERLAPS HEADER!)
+       ===================================================================== */
+    .top-menubar {
+      height: 44px;
+      background: rgba(8, 12, 22, 0.96);
+      backdrop-filter: blur(24px) saturate(180%);
+      -webkit-backdrop-filter: blur(24px) saturate(180%);
+      border-bottom: 1px solid rgba(148, 163, 184, 0.16);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 0 14px;
+      position: sticky;
+      top: 0;
+      z-index: 400;
+      white-space: nowrap;
+      overflow: hidden;
+    }
+
+    .mb-left, .mb-right {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+    }
+
+    .brand-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-weight: 800;
+      font-size: 13px;
+      color: #ffffff;
+      letter-spacing: -0.01em;
+      cursor: pointer;
+    }
+
+    .ver-pill {
+      font-family: ui-monospace, "SF Mono", Menlo, monospace;
+      font-size: 10px;
+      font-weight: 700;
+      color: #7dd3fc;
+      background: rgba(56, 189, 248, 0.16);
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      border-radius: 999px;
+      padding: 1px 7px;
+    }
+
+    /* Compact Space-Saving Pulldown Select */
+    .pulldown-wrap {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+    }
+
+    .nala-select {
+      background: rgba(18, 26, 44, 0.96);
+      border: 1px solid rgba(148, 163, 184, 0.28);
+      color: #f8fafc;
+      border-radius: 8px;
+      padding: 5px 26px 5px 10px;
+      font-size: 11.5px;
+      font-weight: 600;
+      cursor: pointer;
+      outline: none;
+      transition: border-color 140ms ease, background 140ms ease;
+    }
+    .nala-select:hover, .nala-select:focus {
+      border-color: #38bdf8;
+      background: rgba(24, 35, 58, 0.98);
+    }
+    .pulldown-wrap::after {
+      content: "▾";
+      position: absolute;
+      right: 9px;
+      font-size: 10px;
+      color: #94a3b8;
+      pointer-events: none;
+    }
+
+    .seg-group {
+      display: inline-flex;
+      align-items: center;
+      gap: 2px;
+      background: rgba(15, 23, 42, 0.92);
+      border: 1px solid rgba(148, 163, 184, 0.22);
+      border-radius: 8px;
+      padding: 2px;
+    }
+
+    .seg-btn {
+      background: transparent;
+      border: none;
+      color: #cbd5e1;
+      font-size: 11px;
+      font-weight: 600;
+      padding: 4px 8px;
+      border-radius: 6px;
+      cursor: pointer;
+      transition: background 120ms ease, color 120ms ease;
+    }
+    .seg-btn:hover { background: rgba(255, 255, 255, 0.08); color: #ffffff; }
+    .seg-btn.active {
+      background: rgba(56, 189, 248, 0.24);
+      color: #ffffff;
+      box-shadow: inset 0 0 0 1px rgba(56, 189, 248, 0.5);
+    }
+
+    /* High-Contrast Readable Action Buttons (Safari + Chrome + WKWebView safe) */
+    .btn-action {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      border-radius: 8px;
+      padding: 5px 10px;
+      font-size: 11.5px;
+      font-weight: 700;
+      cursor: pointer;
+      border: 1px solid transparent;
+      color: #ffffff;
+      transition: transform 100ms ease, filter 120ms ease;
+      white-space: nowrap;
+    }
+    .btn-action:hover { filter: brightness(1.12); }
+    .btn-action:active { transform: scale(0.98); }
+
+    .btn-emerald {
+      background: linear-gradient(135deg, #059669 0%, #047857 100%);
+      border-color: rgba(110, 231, 183, 0.55);
+      color: #ffffff;
+    }
+    .btn-sky {
+      background: linear-gradient(135deg, #0284c7 0%, #0369a1 100%);
+      border-color: rgba(125, 211, 252, 0.55);
+      color: #ffffff;
+    }
+    .btn-indigo {
+      background: linear-gradient(135deg, #4f46e5 0%, #4338ca 100%);
+      border-color: rgba(165, 180, 252, 0.55);
+      color: #ffffff;
+    }
+    .btn-ghost {
+      background: rgba(30, 41, 59, 0.88);
+      border-color: rgba(148, 163, 184, 0.30);
+      color: #f1f5f9;
+    }
+    .btn-ghost.active {
+      background: rgba(14, 165, 233, 0.28);
+      border-color: rgba(56, 189, 248, 0.72);
+      color: #ffffff;
+    }
+
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      height: 28px;
+      padding: 0 11px;
+      border-radius: 999px;
+      background: rgba(15, 23, 42, 0.95);
+      border: 1px solid rgba(148, 163, 184, 0.24);
+      font-family: ui-monospace, "SF Mono", Menlo, monospace;
+      font-size: 11px;
+      font-variant-numeric: tabular-nums;
+      color: #e2e8f0;
+    }
+    .pill-div { width: 1px; height: 12px; background: rgba(148, 163, 184, 0.26); }
+
+    @media (max-width: 1280px) {
+      .hide-md { display: none !important; }
+    }
+    @media (max-width: 980px) {
+      .status-pill { display: none !important; }
+    }
+
+    /* =====================================================================
+       2. LIVE TELEMETRY TICKER BANNER (COMPACT & TOGGLEABLE)
+       ===================================================================== */
+    .ticker-bar {
+      height: 26px;
+      background: rgba(7, 11, 20, 0.94);
+      border-bottom: 1px solid rgba(56, 189, 248, 0.14);
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 0 14px;
+      overflow: hidden;
+      font-family: ui-monospace, "SF Mono", Menlo, monospace;
+      font-size: 11px;
+    }
+    .ticker-bar.hidden { display: none; }
+    .ticker-track {
+      flex: 1;
+      overflow: hidden;
+      position: relative;
+      height: 100%;
+      display: flex;
+      align-items: center;
+    }
+    .ticker-inner {
+      display: inline-block;
+      white-space: nowrap;
+      color: #cbd5e1;
+      will-change: transform;
+    }
+    .ticker-ctrl {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      color: #94a3b8;
+      font-size: 10px;
+    }
+    .ticker-btn {
+      background: rgba(30, 41, 59, 0.85);
+      border: 1px solid rgba(148, 163, 184, 0.25);
+      color: #e2e8f0;
+      border-radius: 5px;
+      padding: 1px 6px;
+      font-size: 10px;
+      cursor: pointer;
+    }
+
+    /* =====================================================================
+       3. MAIN WORKSPACE FRAME (SIDEBAR + CONTENT)
+       ===================================================================== */
+    .app-frame {
+      max-width: calc(100vw - 20px);
+      width: 100%;
+      margin: 10px auto 18px;
+      background: linear-gradient(180deg, #0b101b 0%, #070b13 100%);
+      border: 1px solid rgba(148, 163, 184, 0.18);
+      border-radius: 16px;
+      box-shadow: 0 24px 80px rgba(0, 0, 0, 0.8);
+      display: grid;
+      grid-template-columns: 226px 1fr;
+      min-height: calc(100vh - 96px);
+      overflow: hidden;
+    }
+    @media (max-width: 1024px) {
+      .app-frame { grid-template-columns: 1fr; }
+      .sidebar { display: none; }
+    }
+
+    /* LEFT SIDEBAR */
+    .sidebar {
+      background: linear-gradient(180deg, #0a101d 0%, #070b14 100%);
+      border-right: 1px solid var(--border-subtle);
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .traffic-lights {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      margin-bottom: 10px;
+    }
+    .tl { width: 11px; height: 11px; border-radius: 50%; display: inline-block; cursor: pointer; }
+    .tl.r { background: #ff5f56; }
+    .tl.y { background: #ffbd2e; }
+    .tl.g { background: #27c93f; }
+
+    .cat-hero-card {
+      position: relative;
+      border-radius: 14px;
+      overflow: hidden;
+      border: 1.5px solid rgba(56, 189, 248, 0.45);
+      background: #04070e;
+      box-shadow: 0 10px 26px rgba(0, 0, 0, 0.7);
+      margin-bottom: 12px;
+      cursor: pointer;
+    }
+    .cat-hero-card img {
+      display: block;
+      width: 100%;
+      height: 128px;
+      object-fit: cover;
+      object-position: center 45%;
+    }
+    .cat-hero-caption {
+      position: absolute;
+      inset: auto 0 0 0;
+      padding: 18px 8px 6px;
+      background: linear-gradient(180deg, rgba(4, 7, 14, 0) 0%, rgba(4, 7, 14, 0.92) 72%);
+      text-align: center;
+    }
+    .cat-hero-caption strong { display: block; color: #fff; font-size: 12.5px; letter-spacing: 0.14em; }
+    .cat-hero-caption span { color: #7dd3fc; font-size: 9.5px; letter-spacing: 0.12em; }
+
+    .side-section-title {
+      font-size: 10px;
+      font-weight: 800;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: #64748b;
+      margin: 10px 4px 6px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .side-btn {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      width: 100%;
+      padding: 8px 10px;
+      margin-bottom: 4px;
+      border-radius: 9px;
+      border: 1px solid transparent;
+      background: transparent;
+      color: #cbd5e1;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      text-align: left;
+      transition: background 120ms ease, border-color 120ms ease, color 120ms ease;
+    }
+    .side-btn:hover { background: rgba(255, 255, 255, 0.06); color: #ffffff; }
+    .side-btn.active {
+      background: rgba(56, 189, 248, 0.15);
+      border-color: rgba(56, 189, 248, 0.42);
+      color: #ffffff;
+    }
+
+    .host-card {
+      padding: 9px 10px;
+      border-radius: 10px;
+      background: rgba(15, 23, 42, 0.85);
+      border: 1px solid rgba(56, 189, 248, 0.38);
+      margin-bottom: 6px;
+      cursor: pointer;
+    }
+    .host-card.remote {
+      border-color: rgba(148, 163, 184, 0.22);
+      background: rgba(15, 23, 42, 0.52);
+    }
+    .host-row { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+    .dot-online {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #10b981;
+      box-shadow: 0 0 8px #10b981;
+      flex-shrink: 0;
+    }
+
+    /* MAIN CONTENT */
+    .main-area {
+      padding: 14px 16px 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      min-width: 0;
+    }
+
+    .workspace-header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .host-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: rgba(56, 189, 248, 0.14);
+      border: 1px solid rgba(56, 189, 248, 0.4);
+      color: #bae6fd;
+      padding: 3px 10px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 700;
+    }
+
+    .source-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: rgba(16, 185, 129, 0.14);
+      border: 1px solid rgba(16, 185, 129, 0.42);
+      color: #6ee7b7;
+      padding: 3px 10px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 700;
+    }
+
+    /* =====================================================================
+       4. TOP 8-CARD NEON RADIAL GAUGE STRIP (DRAGGABLE & RESIZABLE)
+       ===================================================================== */
+    .gauge-strip {
+      display: grid;
+      grid-template-columns: repeat(8, minmax(0, 1fr));
+      gap: 9px;
+    }
+    @media (max-width: 1420px) { .gauge-strip { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+    @media (max-width: 720px) { .gauge-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+    .gauge-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border-subtle);
+      border-radius: 13px;
+      padding: 9px 10px 8px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      min-height: 142px;
+      transition: border-color 140ms ease, transform 140ms ease;
+      position: relative;
+      overflow: hidden;
+    }
+    .gauge-card:hover { border-color: rgba(56, 189, 248, 0.45); }
+    .gauge-card.drag-over { outline: 2px dashed #38bdf8; outline-offset: 2px; }
+
+    body.size-s .gauge-card { min-height: 116px; padding: 6px 8px; }
+    body.size-l .gauge-card { min-height: 168px; padding: 11px 12px; }
+    body.free-resize .gauge-card,
+    body.free-resize .relief-viewport,
+    body.free-resize .panel-card {
+      resize: vertical;
+      overflow: auto;
+      border-color: rgba(56, 189, 248, 0.45);
+    }
+
+    .g-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 11px;
+      font-weight: 700;
+      color: #cbd5e1;
+      margin-bottom: 4px;
+    }
+    .drag-grip {
+      cursor: grab;
+      color: #64748b;
+      font-size: 12px;
+      padding: 0 3px;
+      user-select: none;
+    }
+    .drag-grip:hover { color: #38bdf8; }
+
+    .ring-wrap {
+      position: relative;
+      width: 68px;
+      height: 68px;
+      margin: 2px auto;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .ring-wrap svg { transform: rotate(-90deg); width: 68px; height: 68px; }
+    .ring-val {
+      position: absolute;
+      text-align: center;
+      font-variant-numeric: tabular-nums;
+      line-height: 1.1;
+    }
+    .ring-val strong { display: block; font-size: 14px; color: #fff; font-weight: 800; }
+    .ring-val span { display: block; font-size: 8.5px; color: #94a3b8; max-width: 56px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+    .g-sub {
+      text-align: center;
+      font-size: 10px;
+      color: #94a3b8;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      margin-top: 3px;
+      font-variant-numeric: tabular-nums;
+    }
+    .mini-hist {
+      width: 100%;
+      height: 18px;
+      display: block;
+      margin-top: 4px;
+    }
+
+    .nala-mini-card {
+      background: linear-gradient(155deg, rgba(16, 25, 45, 0.95), rgba(8, 13, 24, 0.96));
+      border: 1px solid rgba(56, 189, 248, 0.42);
+      border-radius: 13px;
+      padding: 8px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      text-align: center;
+    }
+    .nala-mini-card img {
+      width: 72px;
+      height: 72px;
+      border-radius: 10px;
+      object-fit: cover;
+      border: 1px solid rgba(56, 189, 248, 0.5);
+    }
+
+    /* =====================================================================
+       5. HERO 3D MOUNTAIN RELIEF PANEL
+       ===================================================================== */
+    .panel-card {
+      background: var(--bg-panel);
+      border: 1px solid var(--border-subtle);
+      border-radius: 15px;
+      padding: 12px 14px;
+    }
+
+    .relief-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+
+    .relief-grid {
+      display: grid;
+      grid-template-columns: 1fr 224px;
+      gap: 12px;
+    }
+    @media (max-width: 1120px) { .relief-grid { grid-template-columns: 1fr; } }
+
+    .relief-viewport {
+      position: relative;
+      height: 350px;
+      min-height: 240px;
+      border-radius: 12px;
+      overflow: hidden;
+      border: 1px solid rgba(56, 189, 248, 0.24);
+      background: #03050a;
+      cursor: grab;
+    }
+    .relief-viewport:active { cursor: grabbing; }
+    body.size-s .relief-viewport { height: 260px; }
+    body.size-l .relief-viewport { height: 450px; }
+
+    #relief3dCanvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    .relief-playback {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-top: 9px;
+    }
+
+    .inspector-box {
+      background: rgba(10, 15, 28, 0.92);
+      border: 1px solid var(--border-subtle);
+      border-radius: 12px;
+      padding: 11px;
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+    }
+    .ctrl-row {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+    .ctrl-label {
+      display: flex;
+      justify-content: space-between;
+      font-size: 11px;
+      color: #cbd5e1;
+      font-weight: 600;
+    }
+    .ctrl-label span:last-child {
+      font-family: ui-monospace, monospace;
+      color: #7dd3fc;
+    }
+    input[type="range"] {
+      width: 100%;
+      height: 5px;
+      border-radius: 999px;
+      background: rgba(51, 65, 85, 0.85);
+      outline: none;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      width: 13px;
+      height: 13px;
+      border-radius: 50%;
+      background: #38bdf8;
+      border: 2px solid #ffffff;
+      cursor: pointer;
+    }
+
+    .toggle-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 11px;
+      color: #cbd5e1;
+    }
+    .switch-btn {
+      width: 34px;
+      height: 18px;
+      border-radius: 999px;
+      background: #334155;
+      border: none;
+      position: relative;
+      cursor: pointer;
+      transition: background 140ms ease;
+    }
+    .switch-btn.on { background: #0284c7; }
+    .switch-btn::after {
+      content: "";
+      position: absolute;
+      top: 2px;
+      left: 2px;
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: #ffffff;
+      transition: transform 140ms ease;
+    }
+    .switch-btn.on::after { transform: translateX(16px); }
+
+    /* =====================================================================
+       6. BOTTOM SECTION: DYNAMIC CPU THREAD MATRIX + HARDWARE INVENTORY
+       ===================================================================== */
+    .bottom-grid {
+      display: grid;
+      grid-template-columns: 1.55fr 1fr;
+      gap: 12px;
+    }
+    @media (max-width: 1080px) { .bottom-grid { grid-template-columns: 1fr; } }
+
+    .thread-matrix {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(56px, 1fr));
+      gap: 6px;
+      margin-top: 8px;
+    }
+    .thread-cell {
+      background: rgba(15, 23, 42, 0.9);
+      border: 1px solid rgba(148, 163, 184, 0.16);
+      border-radius: 7px;
+      padding: 5px 6px;
+      font-family: ui-monospace, "SF Mono", Menlo, monospace;
+      font-variant-numeric: tabular-nums;
+    }
+    .thread-cell-top {
+      display: flex;
+      justify-content: space-between;
+      font-size: 9.5px;
+      color: #94a3b8;
+      margin-bottom: 4px;
+    }
+    .thread-cell-top strong { color: #f8fafc; }
+    .thread-bar-bg {
+      height: 4px;
+      border-radius: 999px;
+      background: rgba(51, 65, 85, 0.7);
+      overflow: hidden;
+    }
+    .thread-bar-fill {
+      height: 100%;
+      border-radius: 999px;
+      transition: width 220ms ease;
+    }
+
+    .hw-kv-list {
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      margin-top: 8px;
+    }
+    .hw-kv {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      padding: 6px 9px;
+      border-radius: 8px;
+      background: rgba(15, 23, 42, 0.72);
+      border: 1px solid rgba(148, 163, 184, 0.12);
+      font-size: 11px;
+    }
+    .hw-kv span { color: #94a3b8; }
+    .hw-kv strong {
+      color: #f8fafc;
+      font-family: ui-monospace, "SF Mono", Menlo, monospace;
+      text-align: right;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      max-width: 68%;
+    }
+
+    /* =====================================================================
+       7. FULLSCREEN 360° SCREENSAVER OVERLAY
+       ===================================================================== */
+    .saver-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 900;
+      background: #02040a;
+      display: none;
+      flex-direction: column;
+    }
+    .saver-overlay.open { display: flex; }
+
+    .saver-hud-top {
+      position: absolute;
+      top: 16px;
+      left: 20px;
+      right: 20px;
+      z-index: 10;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      pointer-events: none;
+    }
+    .saver-clock {
+      font-family: ui-monospace, "SF Mono", Menlo, monospace;
+      font-size: 38px;
+      font-weight: 800;
+      letter-spacing: 0.04em;
+      color: #ffffff;
+      text-shadow: 0 2px 24px rgba(56, 189, 248, 0.45);
+    }
+
+    .saver-dock {
+      position: absolute;
+      bottom: 18px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 12;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 7px 12px;
+      border-radius: 14px;
+      background: rgba(10, 15, 28, 0.88);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      border: 1px solid rgba(148, 163, 184, 0.25);
+      box-shadow: 0 12px 40px rgba(0, 0, 0, 0.75);
+      max-width: calc(100vw - 24px);
+      flex-wrap: nowrap;
+      white-space: nowrap;
+      justify-content: center;
+    }
+
+    #screensaver3dCanvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    /* =====================================================================
+       8. SETTINGS & OPTIONAL KEYCHAIN REMOTE MODAL (EMPTY BY DEFAULT!)
+       ===================================================================== */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 800;
+      background: rgba(2, 6, 15, 0.78);
+      backdrop-filter: blur(10px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal-box {
+      width: 100%;
+      max-width: 480px;
+      background: #0c1324;
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      border-radius: 16px;
+      padding: 18px;
+      box-shadow: 0 24px 70px rgba(0, 0, 0, 0.85);
+    }
+    .field-input {
+      width: 100%;
+      background: #070b14;
+      border: 1px solid rgba(148, 163, 184, 0.25);
+      border-radius: 8px;
+      color: #f8fafc;
+      padding: 8px 10px;
+      font-size: 12px;
+      outline: none;
+      margin-top: 4px;
+    }
+    .field-input:focus { border-color: #38bdf8; }
+  </style>
+</head>
+<body>
+
+  <!-- 1. CLEAN SINGLE-ROW TOP BAR (ZERO WRAPPING, ZERO OVERLAP!) -->
+  <header class="top-menubar">
+    <div class="mb-left">
+      <span class="brand-chip" onclick="resetCameraAndOrbit()">
+        <span style="font-size:15px;"></span>
+        <span>NALA-HWSensors</span>
+        <span class="ver-pill">v3.0</span>
+      </span>
+
+      <div class="pulldown-wrap" title="3D Biom / Skin auswählen">
+        <select id="topBiomeSelect" class="nala-select" onchange="setPalette(this.value)">
+          <option value="himalaya">🏔️ Himalaya (Grün → Fels → Schnee)</option>
+          <option value="snowpeaks">❄️ Matterhorn Schnee-Gipfel</option>
+          <option value="forest">🌲 Tannenwald &amp; Alpengipfel</option>
+          <option value="hyperlava">🌋 Hyper-Magma / Krakatau</option>
+          <option value="aurora">🌈 NALA Aurora (3D Wireframe)</option>
+          <option value="alpine">🏔️ Alpine Gold</option>
+          <option value="lava">🔥 Vulkan / Lava</option>
+          <option value="emerald">🟢 Emerald Matrix</option>
+          <option value="ice">🧊 Ice Glacier</option>
+        </select>
+      </div>
+
+      <div class="seg-group hide-md" title="Karten-Grösse &amp; freies Skalieren">
+        <button id="sz-s" class="seg-btn" onclick="setSizeMode('s')">S</button>
+        <button id="sz-m" class="seg-btn active" onclick="setSizeMode('m')">M</button>
+        <button id="sz-l" class="seg-btn" onclick="setSizeMode('l')">L</button>
+        <button id="sz-free" class="seg-btn" onclick="toggleFreeResize()" title="Frei skalieren &amp; Drag">⤡</button>
+      </div>
+    </div>
+
+    <div class="mb-right">
+      <button class="btn-action btn-emerald" onclick="toggleNativeFullscreen()" title="Echtes Vollbild (F11 / Cmd+Ctrl+F)">
+        ⛶ Vollbild
+      </button>
+      <button class="btn-action btn-sky" onclick="openScreensaver(true)" title="360° 3D Relief Bildschirmschoner starten">
+        🖥️ Screensaver
+      </button>
+      <button class="btn-action btn-indigo hide-md" onclick="installMacScreenSaver()" title="macOS .saver Bildschirmschoner installieren">
+        💾 .saver
+      </button>
+      <div class="status-pill" title="Live-Telemetrie dieser Maschine">
+        <span style="color:#4ade80;">CPU <strong id="mbCpu">--%</strong></span>
+        <span class="pill-div"></span>
+        <span style="color:#c084fc;">GPU <strong id="mbGpu">--%</strong></span>
+        <span class="pill-div"></span>
+        <span style="color:#fbbf24;">RAM <strong id="mbRam">--%</strong></span>
+        <span class="pill-div"></span>
+        <span style="color:#38bdf8;" id="mbPower">⚡ --</span>
+      </div>
+      <span id="liveClockTop" style="font-family:ui-monospace,monospace;font-weight:700;color:#e2e8f0;font-size:11.5px;">--:--</span>
+    </div>
+  </header>
+
+  <!-- 2. COMPACT LIVE TELEMETRY TICKER -->
+  <div id="tickerBar" class="ticker-bar">
+    <span style="color:#38bdf8;font-weight:800;letter-spacing:0.06em;">LIVE</span>
+    <div class="ticker-track">
+      <div id="tickerText" class="ticker-inner">Erkenne lokale Hardware-Sensoren…</div>
+    </div>
+    <div class="ticker-ctrl">
+      <button id="tickerPauseBtn" class="ticker-btn" onclick="toggleTickerPause()">⏸</button>
+      <input id="tickerSpeedSlider" type="range" min="0.3" max="2.5" step="0.1" value="1.0" style="width:52px;" oninput="tickerSpeed=parseFloat(this.value)" title="Ticker-Geschwindigkeit" />
+      <button class="ticker-btn" onclick="document.getElementById('tickerBar').classList.add('hidden')" title="Ticker ausblenden">✕</button>
+    </div>
+  </div>
+
+  <!-- 3. MAIN WORKSPACE -->
+  <div class="app-frame">
+    <!-- LEFT SIDEBAR (ZERO HARDCODED REMOTE HOSTS, ZERO KEY CLUTTER!) -->
+    <aside class="sidebar">
+      <div>
+        <div class="traffic-lights">
+          <span class="tl r" onclick="closeScreensaver()" title="Zurück"></span>
+          <span class="tl y" onclick="toggleOrbit360()" title="360° Orbit umschalten"></span>
+          <span class="tl g" onclick="toggleNativeFullscreen()" title="Echtes Vollbild"></span>
+          <span style="margin-left:auto;font-family:ui-monospace,monospace;font-size:10px;color:#7dd3fc;">v3.0 UNI</span>
+        </div>
+
+        <div class="cat-hero-card" onclick="cyclePalette()" title="Klicken zum Wechseln des 3D-Bioms">
+          <img src="data:image/jpeg;base64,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" alt="NALA-HWSensors" />
+          <div class="cat-hero-caption">
+            <strong>NALA</strong>
+            <span>HWSENSORS · v3.0</span>
+          </div>
+        </div>
+
+        <div class="side-section-title">Monitoring</div>
+        <button class="side-btn active" onclick="scrollToEl('reliefPanel')"><span>🏔️</span><span>3D Relief &amp; Dashboard</span></button>
+        <button class="side-btn" onclick="scrollToEl('threadMatrixPanel')"><span>🧬</span><span>CPU Thread Matrix</span></button>
+        <button class="side-btn" onclick="openScreensaver(true)"><span>🖥️</span><span>Screensaver (360°)</span></button>
+        <button class="side-btn" onclick="toggleNativeFullscreen()"><span>⛶</span><span>Echtes Vollbild</span></button>
+        <button class="side-btn" onclick="openSettingsModal()"><span>⚙️</span><span>Einstellungen</span></button>
+
+        <div class="side-section-title" style="margin-top:14px;">
+          <span>Diese Maschine</span>
+        </div>
+        <div id="localHostCard" class="host-card">
+          <div class="host-row">
+            <strong id="sideHostName" style="color:#fff;font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">Local Machine</strong>
+            <span class="dot-online"></span>
+          </div>
+          <div id="sideHostSub" style="font-size:10px;color:#94a3b8;margin-top:3px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">Hardware wird erkannt…</div>
+        </div>
+
+        <div id="remoteNodesSection" style="display:none;">
+          <div class="side-section-title"><span>Remote Nodes</span></div>
+          <div id="remoteNodesList"></div>
+        </div>
+      </div>
+
+      <div style="border-top:1px solid var(--border-subtle);padding-top:10px;">
+        <button class="side-btn" style="justify-content:center;background:rgba(30,41,59,0.75);border-color:rgba(148,163,184,0.22);" onclick="openSettingsModal()">
+          <span>＋</span><span>Remote Node hinzufügen</span>
+        </button>
+        <div style="font-size:10px;color:#64748b;text-align:center;margin-top:6px;">
+          100% Lokal · Zero-PII · Keychain-Only
+        </div>
+      </div>
+    </aside>
+
+    <!-- MAIN PANEL -->
+    <main class="main-area">
+      <div class="workspace-header">
+        <div>
+          <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+            <h1 style="margin:0;font-size:20px;font-weight:900;letter-spacing:-0.02em;color:#fff;">
+              NALA-HWSensors <span style="color:#38bdf8;font-weight:500;">v3.0</span>
+            </h1>
+            <span id="hostBadge" class="host-badge">Erkenne lokale Maschine…</span>
+          </div>
+          <div id="headerSub" style="color:#94a3b8;font-size:11px;margin-top:2px;">
+            Dynamische Hardware-Erkennung · Echtzeit-3D-Relief · 0% Hardcoded Specs
+          </div>
+        </div>
+
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+          <span id="telemetrySourceBadge" class="source-badge">● Auto-Detect</span>
+          <button class="btn-action btn-ghost" onclick="document.getElementById('tickerBar').classList.toggle('hidden')" title="Ticker ein-/ausblenden">
+            📰 Ticker
+          </button>
+          <button class="btn-action btn-ghost" onclick="resetGaugeOrder()" title="Karten-Anordnung zurücksetzen">
+            ↺ Layout
+          </button>
+        </div>
+      </div>
+
+      <!-- 4. TOP 8-CARD NEON RADIAL GAUGE STRIP (100% DYNAMIC LOCAL MACHINE!) -->
+      <section id="gaugeStrip" class="gauge-strip">
+        <div class="gauge-card" draggable="true" data-card-id="cpu">
+          <div class="g-head"><span>⚙️ CPU</span><span class="drag-grip" title="Ziehen zum Sortieren">⠿</span></div>
+          <div class="ring-wrap">
+            <svg viewBox="0 0 72 72"><circle cx="36" cy="36" r="29" fill="none" stroke="rgba(56,189,248,0.16)" stroke-width="6"/><circle id="ringCpu" cx="36" cy="36" r="29" fill="none" stroke="#38bdf8" stroke-width="6" stroke-linecap="round" stroke-dasharray="182.2" stroke-dashoffset="150"/></svg>
+            <div class="ring-val"><strong id="valCpu">--%</strong><span id="subCpuThreads">-- Threads</span></div>
+          </div>
+          <canvas id="histCpu" class="mini-hist"></canvas>
+          <div id="footCpu" class="g-sub">Detecting CPU…</div>
+        </div>
+
+        <div class="gauge-card" draggable="true" data-card-id="gpu">
+          <div class="g-head"><span>🎮 GPU</span><span class="drag-grip">⠿</span></div>
+          <div class="ring-wrap">
+            <svg viewBox="0 0 72 72"><circle cx="36" cy="36" r="29" fill="none" stroke="rgba(168,85,247,0.16)" stroke-width="6"/><circle id="ringGpu" cx="36" cy="36" r="29" fill="none" stroke="#a855f7" stroke-width="6" stroke-linecap="round" stroke-dasharray="182.2" stroke-dashoffset="160"/></svg>
+            <div class="ring-val"><strong id="valGpu">--%</strong><span id="subGpuMem">--</span></div>
+          </div>
+          <canvas id="histGpu" class="mini-hist"></canvas>
+          <div id="footGpu" class="g-sub">Detecting GPU…</div>
+        </div>
+
+        <div class="gauge-card" draggable="true" data-card-id="ram">
+          <div class="g-head"><span>🧠 Memory</span><span class="drag-grip">⠿</span></div>
+          <div class="ring-wrap">
+            <svg viewBox="0 0 72 72"><circle cx="36" cy="36" r="29" fill="none" stroke="rgba(245,158,11,0.16)" stroke-width="6"/><circle id="ringRam" cx="36" cy="36" r="29" fill="none" stroke="#f59e0b" stroke-width="6" stroke-linecap="round" stroke-dasharray="182.2" stroke-dashoffset="110"/></svg>
+            <div class="ring-val"><strong id="valRam">--%</strong><span id="subRamRatio">-- GB</span></div>
+          </div>
+          <canvas id="histRam" class="mini-hist"></canvas>
+          <div id="footRam" class="g-sub">System RAM</div>
+        </div>
+
+        <div class="gauge-card" draggable="true" data-card-id="disk">
+          <div class="g-head"><span>💾 Disk</span><span class="drag-grip">⠿</span></div>
+          <div class="ring-wrap">
+            <svg viewBox="0 0 72 72"><circle cx="36" cy="36" r="29" fill="none" stroke="rgba(16,185,129,0.16)" stroke-width="6"/><circle id="ringDisk" cx="36" cy="36" r="29" fill="none" stroke="#10b981" stroke-width="6" stroke-linecap="round" stroke-dasharray="182.2" stroke-dashoffset="130"/></svg>
+            <div class="ring-val"><strong id="valDisk">--%</strong><span id="subDiskCap">--</span></div>
+          </div>
+          <canvas id="histDisk" class="mini-hist"></canvas>
+          <div id="footDisk" class="g-sub">Local Volume</div>
+        </div>
+
+        <div class="gauge-card" draggable="true" data-card-id="net">
+          <div class="g-head"><span>🌐 Network</span><span class="drag-grip">⠿</span></div>
+          <div style="margin:auto 0;text-align:center;font-family:ui-monospace,monospace;font-variant-numeric:tabular-nums;">
+            <div style="color:#38bdf8;font-size:13px;font-weight:800;">↓ <span id="valNetDown">0 KB/s</span></div>
+            <div style="color:#4ade80;font-size:12px;font-weight:700;margin-top:4px;">↑ <span id="valNetUp">0 KB/s</span></div>
+          </div>
+          <canvas id="histNet" class="mini-hist"></canvas>
+          <div id="footNet" class="g-sub">Interface --</div>
+        </div>
+
+        <div class="gauge-card" draggable="true" data-card-id="thermal">
+          <div class="g-head"><span>🌡️ Thermal</span><span class="drag-grip">⠿</span></div>
+          <div class="ring-wrap">
+            <svg viewBox="0 0 72 72"><circle cx="36" cy="36" r="29" fill="none" stroke="rgba(251,146,60,0.16)" stroke-width="6"/><circle id="ringTherm" cx="36" cy="36" r="29" fill="none" stroke="#fb923c" stroke-width="6" stroke-linecap="round" stroke-dasharray="182.2" stroke-dashoffset="125"/></svg>
+            <div class="ring-val"><strong id="valTherm" style="font-size:12px;">Nominal</strong><span id="subTherm">Thermal</span></div>
+          </div>
+          <canvas id="histTherm" class="mini-hist"></canvas>
+          <div id="footTherm" class="g-sub">Uptime --</div>
+        </div>
+
+        <div class="gauge-card" draggable="true" data-card-id="power">
+          <div class="g-head"><span>🔋 Power</span><span class="drag-grip">⠿</span></div>
+          <div class="ring-wrap">
+            <svg viewBox="0 0 72 72"><circle cx="36" cy="36" r="29" fill="none" stroke="rgba(52,211,153,0.16)" stroke-width="6"/><circle id="ringPower" cx="36" cy="36" r="29" fill="none" stroke="#34d399" stroke-width="6" stroke-linecap="round" stroke-dasharray="182.2" stroke-dashoffset="40"/></svg>
+            <div class="ring-val"><strong id="valPower" style="font-size:13px;">AC</strong><span id="subPower">Power</span></div>
+          </div>
+          <canvas id="histPower" class="mini-hist"></canvas>
+          <div id="footPower" class="g-sub">Detecting Power…</div>
+        </div>
+
+        <div class="nala-mini-card" draggable="true" data-card-id="nala">
+          <img src="data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAQDAwQDAwQEBAQFBQQFBwsHBwYGBw4KCggLEA4RERAOEA8SFBoWEhMYEw8QFh8XGBsbHR0dERYgIh8cIhocHRz/2wBDAQUFBQcGBw0HBw0cEhASHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBz/wAARCACgAKADASIAAhEBAxEB/8QAHwAAAQUBAQEBAQEAAAAAAAAAAAECAwQFBgcICQoL/8QAtRAAAgEDAwIEAwUFBAQAAAF9AQIDAAQRBRIhMUEGE1FhByJxFDKBkaEII0KxwRVS0fAkM2JyggkKFhcYGRolJicoKSo0NTY3ODk6Q0RFRkdISUpTVFVWV1hZWmNkZWZnaGlqc3R1dnd4eXqDhIWGh4iJipKTlJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uHi4+Tl5ufo6erx8vP09fb3+Pn6/8QAHwEAAwEBAQEBAQEBAQAAAAAAAAECAwQFBgcICQoL/8QAtREAAgECBAQDBAcFBAQAAQJ3AAECAxEEBSExBhJBUQdhcRMiMoEIFEKRobHBCSMzUvAVYnLRChYkNOEl8RcYGRomJygpKjU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6goOEhYaHiImKkpOUlZaXmJmaoqOkpaanqKmqsrO0tba3uLm6wsPExcbHyMnK0tPU1dbX2Nna4uPk5ebn6Onq8vP09fb3+Pn6/9oADAMBAAIRAxEAPwD4j0O3PiHW3m1S4keBVe5u53JZ/LUZY5PUnAAz3IFWTrHhq5cx3GgT20OCEmtbs+YvoWVgQx9ht/CotHQr4c8RXIfDtFHCR3IaZCfr07etZP2YGASDr3GKxjK0n9x6MqcpU1bqr3+dv0L154edLU39hKt7pw6you1k5AwyZJHUe3vWNt4+7+tX9I1e50HUI7u2blCNyH7rj0I7iutl8P2fiSyl1TQIszKS0+m5O6McEtH/AHlHOR1AGeRkjp5bq8TzlpLlk9zg+Mn5R+ZpRg/wD8zWnAIrW53T2SToAR5TyOoz65Ug8VDdGKWZjFbJAp6IjswH4k5rK+pu6TUb3Xpr/lb8SuLWRl8wQt5Z7598fzp5tJRvzbMNn3uvFIIyen/6qsQWM86l0UiPu7Hao/E1RFr7L+vuKvl4zmE8e5prKCOEx+Oa0BbQxMpa6jYg5KoCw/M4FWoo9GWyk3m/a9KfIVMYjD85zwSV6dMHrVxVzKfumO6KrsAAy54OT0pML/zzGfqa6PVIUg1S+SVhDMty++JkU7WDH2xt9s1S8plRQk1mMgjzBjP0P+OK15NTm9rpcoNYzrGkptXEbDcG5wRgn+Sn8jTzZTfMPsbZUkH5jwRj39x+dSzWcyBj5bbAcZU7gPxFVijEAkk+nNHKl0JU29n/AF94n2OY9LZuoHU98Y/mPzpklvLGCzQlVBAOfU84/Q04oeTk0BCTjBPPT1qWkaJvuV8E9sfjWxpHhy51SN7lmjtdNiIEt5PkRx59+pPB+UZNb+ieEbe3tF1rxIZbTSBzHEoxNckEcKCOF7bjx2GT05/XPEVzrzxxALb6fBxBaRDCRj1wOp9zzTcVHWQudzdo/eTT3Hh20xDb2t7fEH5riWQQhv8AdQA4H1P4VUu2OmXtve6bNLCrASQyI211I46juCCKghsWkByp6enH0qe4TOh2RzkpNMnXt8h/qad+aL02JaUJJpvXR/cb2h20q+HfFNrIu3NokwG7PzRyo3br8pb8PpVTS4lltHRm2Kqlmc+nTA9Senqc445NaXw30651LXfs1qhZJ4JYZtrKuI3Uqc5+tZ2jRT2F1EtxAT5b/wCrIByRwcds15cnq18z6yjF8sJpO1mu/W/6mTf2TQzEOhj3fMqt2B6Z7dKNEu59Pu/NhmEKjG5ycbfQj3rp9V0yTU0klsVlu1hG+4nzvIJOeCMcde3OOOK5KfTJlJCwSbgMkcHA/CuqjUtZp6nl43DNSemjPUw+j+NHgTVZLa01e65OpwH907Mc7p0wCuefmAPuM81yuueDdR0G5EV3AqxvzHOrhopVwDlHHDDBHTPWuc06ZmjktXJV0+aKT+6f7ufQ8/jXf+Fvidqnh6xGj36Q6hpKSCc6feoJIdwxhh3VuAcgg/yrp9nCrrF2f4f8A5oYp0/drRvHv1/4P5nFSRpERtA3Du68/gv+NHkS3TZBLZ+XdKw+X6k8CvVLa1+HHjJZJEvpfDOp7APs86tcWrHJ+dZB8w6jKkHpkE8ithvgpZKouLzxz4b+zhjmWO68xSAoIwVX0yMdQexFYcsor3jtdNVH+7d15HikdnAGBnugoPXy4y5/oP1q/aPp9vaTRn+0GnflSjxrHkZxkYJPXsR3r066+HvgqxsTI/jZJ5OFCw2Ehy5VSOpAI5bPParK+B/h1IGB8cPbEMm6VrQmMDZ82CDn72OMdD3wa6KVNyeh5uJg6afMeceJGsrzX9UndLxLmW4kdyrxupcuSSOBxWVJZ27DMd0d3BKzQlMkn1UkY6enWvWrnwZ8Ora4lWbxpc3DCb955FiuFGecEsMn6cUWfw98C3huEg8eQxSqCIjdWbxo+CdxyCeAuOvfiu6nhZTV1b7zxcRilRlyyumvL/gHkBs5oAJFQ7BnDRtuUkfQ8UYWUATIAQD86jDH6nv/AJ5r24fBnSREbi18d+HzGoYN50+whicKD6ckZ64GTxxmhe+Hfh34Zn1GTUPEr6tNbSmKK30yAqsjbW+ZpHwAoIHQEnj1NaSwcoK8tF5nLDMYVZcsE5PyT/r7zyvTfDOoa7eLaaXaTXtwwLCOGMlsDrx/WuxOh6D8PrhU1CW21rxMnzLaQuJLK0IGd0zD/WFe6j5fU9iniH4vy29vNpnhOzTQ9OmVI5BasTNcBVAHmSn52Gctt4XJHHFebX8z2UL2ZObqUhrl85Zf+mf9T78dq46k4R+HU9WlTqSS9pp5FrxV4mvPFOpy3FxO8oZtxdhgu3qcduwA4A4AqrY6e8zqqKNzkKN3AJPQc9M9qrWNsJJFGMk8AcHNdrplg9lHPL9lWazQATRty8YbjcoPbkZB4IPrzWUIub5pG05KC5Ymc1uLKwk3KQcFWDDlSCcj/wCt/wDXrLuU8vQ9OBxmSSaTA69QvP8A3zWvqeuCFsSWVpcbcjL7j5gC4XJBBOB39hmm6zqv2eK0sI7O2EdtAqj92CVY/Mwz1PzMepOK0tHUxk5Pk73vr2t8+6JfD2k6WL+yMviGCFzL8xSyllMZBypAwN2Tj0P1qLxdaLaeJtQxNCfPmM6mAfIFf5lYYJ2g5+6eV6HB4rEszsYE5B7V3Pi0W934e8PXDQiK5jS5gmUDBJEocr6/L5gIB55YZ4FeNK8Zq7vc+ypqNXDPlik42fX9WVdJmXVrVrJ3WJ448RpglVHVmYZAyfXlv0rktXsora4kjgBaBOjlNuR+PT6Vu6NfNp7ywy3AEBBzIrlC/baD2+pzj61B4keOZvMjhhWNmJTyt2M8Z+9hjj1I/HJrano7HLiY89Lme5yDAg5HFbE7R6lpy3kSkX1ucXJLgmUE/LIB7dD+B7msqXknqPXNOsrt7K5WZPcMuThlPUH2Iroi7M8aSG+cwOVPJ61o2l9cK6lJGBXnj8qq6lbLaXR8k7reQb4m9VPT8R0PuKn02cF1UwxfJlidvJGMc1V3ewRSte9jQM00hcySSFiSCvr/AJFStJ5rlQp3Ekc+g/pXWaPpcFw8kyCOO2VTy2QHJ2hBnHcEmktdOgS1u5poBhN+0qcYAIVc5655ORW6SexhJyWjORWEvGr4+ZunPXPtSGORQCS4DbucdSK7qTQrO209J4gZVW2SKUgbvLkdS4YAdMDOfpTr7TzZi1tZsNOMvEAMiRPLyR7nI4+taJaamE/iR57emeFpBuIKnJB69jWPJPIx+ZiR7mtLV7syXkkrDJZmB9/TmqWn2v2mYFyBEnzvk4wo6/571zTk27HTTgoxLtrjTbT+0JQDcSZS2Q9Qe8n4dB6n6Gs2MGWQs7Esxzk85NS6lefbrx5FXZEPljTsiDoBS2oHmoPvA9QOv0qd3YrZXOj0LS3uJPlg86NvleMrnI9jnrW9q1zY21usVvN8yr+5UnIK9GAB+6c+p9QQeKg0GKGNGZoowyN0aLerj0bDfLjrkcisjWr1Lm8/dBgW4bdIZAp9ief0HuK6naEdDjjepPXoU9Othqet2lsSfLaQFiBnaq/M35KCai1e5a7vriV3LGWRn3dMkn9K2/DFrC7ahMXy7W7xoRHuKb2VC2MjH3io/GsO+khlLMqYdh0HAU9+O+fwxmhx5aS8zNVOfEPySX6/5fcWbO18i3N9Iq7d/lwow4d8ZJ+iggn6iu9t9Nk17wPpNtGVdv7ZMAZn3OgliG87fQ+Xwe5z6Vyeq+IpdYuLZRY6dDDBH5MUdparGCM8twOpOTXa/Dkm/j1m0EKuyWZukSPAzLCdwwOSfkMgIHUFvavArXtzM/RcEqfM6NN3TVvV6Nv/AC8rPc83nutMk1iTZFPHp4YqIy6l8YwCS3BOeT0qneYllmRZ4xDHyN0mcjsBgc/h9aoNsBZG+V14BFJHFJPhQD5YOTj+ddqjbVHzk6zmnFrdkTMoP94flSmAmIyodyL971X6+3vWzJo32BUa9kVUJ29DvXgFT9CD7/Sqcii1xcWrbkU4LcHr2Zff8jWhxNWKYlHlhGXJByD3FWbe4WKTcIlOOx71HcqpC3EC7YnONvXY393/AA9voagXOKpMlnUWGv3BufLmk3Q7CvchVzyQB6AY+laGo6qfKGwhtyyq5YckuQc49sAe1chZ53nB6qc4q/y4muHOFJxGSeAQ3NaKRDR1Emt+VNLvbFtdoplCDjAQqeB6Z/SsO81udWijkk8xoB5aOc/dGQBVS4fPmnKhgQRk4BwMkfiapXrh5COOvGPTFNyZPKrkbyiYtkDLelRo5WGRVJ2tjcfX0FQ8irsf7iHzGx8h+Vf7zkfyA/zzWVzQrMvlDkfvT/46P8aajEDPIH86uRxqAs1zyz8qhON3+0T6fzrTtfD0mpOSlxYgk7MSXUabW+m7p79Oaai3sTKSW5VstU+zRbGBKE/eViGT3BHP55HtSrexK5dt8hcbQxPK+h4xmqN3Yz6fO0M6MjqcMD6+1NGzACk7zV8z2ZHLHdHY6ZaCz0TWxvBk8yCLevSRfnc49ONp6flWVexm4hNyi4ZCEmUKeuMB/wDgXf3+tdRqsT2Xh/R4CULXANwwHOcBY03D02pnkdGrAs5QS0ksTSRxDy7mJTgtET19iDj8lr0KkFG1Py/4P6nj0KrlzVl1f5WX42087EOnXMVlPJLJbxXSD5FWRnQZ9QVIPr+Br1P4Igz+JRLd/PawWlw0m8ghI/LcEAZB5z2/EV5QsTny7c8MCSRnjJ/+sBXuHwygGleDPGmsKP8ASINPaCIsVX/WEJwScnjPHA754r5fEtcr7s/U8phJ1U+i8urPnS9Ie7kK7tpY4zyTzWzbeIJ9Et/IsJAshO5mKhgOONpI3Kfoaz/IMl07nbsXk5PQe1V5kJZizDqSTjmu6PRHzFS8eaXdjGk89jufax556f8A1qdGJrSUMBwwPB5V17j3FNSLcenWtGCKaKMI0fmQPg7McH3BHRvf8PatUjjY2OCMt8p22l18vJyY2zxn6Ej6gn3qm8TLkMu0rkYPsa3bLS98MrAu9k+VaTH+rIBKk46EH9CTWdqrhpAxBDNgSY/vDhvzwD+NPYkrxDyMZUEyjj86sTzqbWNAACgP4j/P86ZqCeSbcgjG0fh/k1BcOSD707isWY5MqPdiSPy//VVd8SXDkDAA9fakifjrwBU1gP3FzIQCCMHPSmIhigLzgKu4/wAKj+I9APzxVuWKMK0zfPawHy48/wDLaTqx+mTk+20d6XSWDSOxO1zhEb+6SCAfw5P/AAGrWp6fPCsbFCsAXbE3TcM/e/E55/DtSsBgyM8zmR2LO3Ummq7IcgnNXRbM4yMsPYZx3NV3iK0WC5bOpPcW/kyqpYdHKjcPbPp9KopkyhgB16U/yXREkxwxOMEdqVY/3qknGcVWr3JSSvY9c8d2iHQfC9zDGPJl0yEo4BBIAIKk9DjnpjpznrXn+1SVkaPzBnBG7GSPX/PavR7d5r34f6PcTwRbLKeSCN1mVJXThmHfpuwPqfSsXRfDlldi9N3f6PbCKQKILm+KufQgqCCB3xXt4ik6tRSj1S/I+WwWIWHoyhU15ZNaa/af/AGeFPG2qeHb4HTl09du5EkuLWOQgFg2dzDOQVGD2r2HxBqV74u+F1/4j102k1/ayRw2i2mYUIYkszJEyq7j+8enII6V4TounwzTusmp2NsNv3rhJCPyVGOfw717RLKsXwNlRpYNj6kjswiaJZFAHGNg3cgHIyOee1fE10lJOJ+15cnUpyjU10b1tp/Vjwi6mlgxAoAfe0kqbD8rehySeMfrWRKpCsSMt3wOn41pXMoaWeUoURmLDAA6/jVSe4hD8kYHOFJ5NelSWh8rjpNyt0JtMttzBpF8tR1YoWJ79ADn610d1obfYhJ9nMcuzJj2Fdreozjrwf8AOayrHX47CMSxEhx02KMDnODnqPzrZm8brcyM5QRR5DsI3UsxA9QMj8BitbnnvYyrDU1gMtvMPKLIySAZK5HRjg8kdfw9a5m9kZ5cMQWBx9e2f0/StXUGFxNJPayKySNv8vPKn6e9YUjfvMsMDOcUNkF/U5RJGgHJUYzVGQ8L7Cllm8zI9aDlgKYgU4jb6YNXLdlW228gkHt1NVHyE9Kb5xGB6U9hblqxnSNyHQMd275ug+vtzz9Md66TUr+2l0q2tgS1wzDCIo+VRnr6Hvjn8K5BW/eZUd84Het/TYRBOl1eXKRbBkR8739sdQPehPuJo3tK0ec2rsIo5I2X95hgWKnkkZII/wAK5a8t2QnMEib8kbl7e1dBJ4tjkgdDCiO6kKQDiPnnBY9/Yd/ase+1mG/l864aTzTksyncT+dXdNE2aZRhRjG2BhvX2p1rf3NoCIbiWMEjIVuuOlWrCez3KJjKYc/MEwCR7Gog1h9vceTcm3J+UbwH/kauKslJMylZy5Gv8j2Kyv7zW/hReXl/e3Fxc298qB5iWyhTpn6jPavM5LpoLqC4/dyNgE/IDjB6EEdcD3r0jwwtg3hK6uLa6lXSIrkNe2DMDdSpjapBwUGM9So71xviF9AnVm0W01KBV2BjeSxycktnG1R2xj6H2r1a0F7Gm46abfqfP0qkljK8Kjc7y36LRaa2fpa+n3FrQb3QtRWVNcvLmyJkXyzYabE/HJyTlT1OMdxj0r0v+yPADeANRuYJdflWKVU+1SW0YKnB24QzEEN3wOAOa8R0q6hspd1xaC7QEHy2maMHkdSvPTI/GvVdK1WHWvAviTT7G1t7KOMJeC2iuGuJCqcOPnOFyGzu68Yr4ytBp3V7H7Hl1WNRcskm7Pp/S+6zPHtXGmi7misru7ltwQUaWBULeuVBOD+NOtbSznjk7sFO3zQPmPbBB4PsayZ1KTMACSOhPUe9XYJyNsgBLDg4FelTVrHyteSnKT5bff8Aq2QyaeoulVSNpI5bA69+tekfCbwPJ4l1VrdrSG6jtnSWS3PyvIjAKcEc/Lg+wINcaYvtMfm25CSxjhGxyPQE4z19zXd/Djxzd+F/EVnrmklRqNq372CYcSAn51I6srf7PzKckAgmssbCpKjJUdJdPUwwsoRqp1FdFr4j6KtrdeGfDX/CGwWt3D5wOoWYkiub9RnBkyWTKjnIUEgV5f4h8O3miuguYZIxJynmDDY9/wDGv0Db46fBzXTpviHXrS9s9ZsEkEcSwG5UF1CsFdM9enzAH1FfIfx4+JWnfEfxG9xo+mvaaRFmNHdCHYjoSOvTPHvmvIwGLx06kaNWnZJav+v6+R3YmjhuSdSEtXsjxkgqeasxgFeanvbfYiMQVYjDA+tMtFycYBB9a+gR5LQ25BQAZqqqlmxVy7QjGQQe+abbJhCeScjGPWmyTV8O+Hb7W7porOB5HXJITqcdcV6R4V8FR+LPG13p+leFZorWzWFLi3nuXllLY5bfhcF+uAAB2o+AfxG0jwB4kRvEGltfaXcYBZELSRsf4lXv1r69n+Onwm8IJqmt+H7C+vNZ1NYyyS2/2VHdF2pudyMYH90E18/jsZjoVZUqNO6a0e/9df8Ahj1cPh8M4RqTlqt1t/X9dT5H+LPwrPgjW7Gxkw8skclw0a87I+iqe+S2F9yRXml3oqW2oyxArIsRCsQQRuxyM/XNemfETx3fa14hu9f1V1fVpypWE/Lt2/6tQh5WNc5APzMwycYFeazBoVM1wzG4fkDoEz2IznNevgYVY0YxrO8ranDipQdSTpqyK99FHG+xYtroNpwe/f8AXNZqt84bdj3zUzyYVmJ57Cq8KlnGADk13PokccerZ6d4VCReCdbnkTcokiUOoyVJJ9T35Fc+upCzDmNFJ3jPnQo4PB7V08Zk0jwRDCsiq19Kz/6xc4Tgjnocnp+pri7q7kmgjieRiiOdqt/CP/1mvWxEuSMI9Uv+D+p8/hY+1qVZNXTl+SS/NMc1oJ74LBcWwSVhtMkoQDPPOemM45r0XweD4R1C4i1W605bRoZIbgw3yTfK4IKbFfDNntyfQdK8yiuYEWIyRI5QFSDFnPOQc5HPJ/Ida1LLU41u4buyto7R4jyfOZV9jgEEfhXytSDkrdD9RwleNOp7SO/b/gW6eqMfxBZNa3sqHYOSFKkfMAcDjOc49azbWYo5jLDa3UHNdv45nXULx7+F13TQx71jVgJAFwWIdiQeP0z3rhpLqUJ5eUaM9tgHfPUc1tSk5QR52YUo0cRJ3018/wBf8/nuXYrlrV+EBXOfcfjWy0kOq4kbatxkESRnDDjqR39cj8fWudW7S4X99kSYxuHf0ojuGt5MqxyPWuiL7nk1IpO8djsY4b+zTddQ2uo2bZZpGQO5Hsx59+vFR6raQ2tvaarYQJGBLuG1P4l+8MHqvIGD71W0nXtkgMhJy24AuWAP06e34100ixXmnmOaNFhXDkIMEP1C49McnnoB64qlGO6M3KWzPN7q4aZpsoUSR96ITnANPtosxu4Db1GenHHvTNTAjv5QcFtxDY4GfYYrvvAulQ6rF9nl6OPvY6H/AOvz+QoiruwpOyucNcQO0CSOjfMM52/L+BqpG+0oOSobcQDgnHvXonjSwgsLdYIAGRQ3K9OOB+PHavOYUMlwFUZJPGaqceXQiEr6neaDAZrC81S7gt52kdAEkhyQuMZA4447elWDDqiJJJCtrZRrtG+KNI5CCOvPYj06UsNzbWenxBShtgekyEZbv9PoMVz2ta3NIfL37Co2kJwMemOlJwj1Q1KXRkl3PaWKOsCGSfP+vlwwOepHPrWDPcyX07O7szHqxOf51XklMxwBhQelRtNtXao69TTTSE02St++bZvRUH944rW0LSRe3cI+1WabjwssuM+2MGsSII7KCPqeTXaeCbS3fU47nDSC1Bk2pHnkdCRnJ57V0YWHtKqTRzY2p7GjKSeyO88VeHPIsIU/t3S2a1t1jZY74IZADyAGXnknqRjFcTYeFpNY1QWg1HTYTGMvJc3aogGf7x6nHOB6VU1UXFzdyzmBijSEmRFchs/WsmNSPNZwytjaBjnJ/wDrZrtxNaE6l+XT1PIwmGq06HKqnvd7d/mW47uwZJCdIZUc7QTdMAvHGPlycHmls7qKO7Yra7VchVQvnY3TOSOfoazI4Y/O+TzQp6HaDx+ddF4e05L7UbSG2iuZLlmCqPlUOfc5OB6mvnJ2SZ+iYbnqVIpW37L/ACNbx2jPHpryS2pnjjAMbTh2bvuICqAD6DOAK4CWCOb50mt1B6rluD+Vd3458qa78m8vLeE2qCLyLYedsx/D8oVAe/3j9a4WSXTYv9XHdyt3Z5FQH/gIB/nSw6agh53VjLFS5dV39NCt9hkJGx4W/wB2Vc/lmlMMyLiaN1HZiDj86lF3bEhRp0DZ6bpX/wDihWjaQXh/eW2lBAOpjndf/Z66TwttjNtpGjbjGB6mui07UHkEcbxJIAMrh+fc9uT/APqqtey2cjKL20mgmxnzo5dwPHQ8EdcVVxGCDFdo4PIGcHPp0q0yJKzH6/CjTLKh6LgKeu0cD8f8a9M8A+HbyHR21PaypCB97tnoa4eOBdU09imGvrYiSFRyGA+8p/So9M8b31lZT2BULEQ2SBh1P+9149Dke1NOzE1odl410y9uNNjvJEYiVSwwOFGc/nzzXnWhQJJdsZPuDJIzjIH05q5rHiq51MQwIrE8YYktIx9271YeA6TprNIB9ru8O/8A0zXsv+PFaN8zMrWILy8OGREYludzNxWJOZGOTnLNkljkmrcawMm+6vth7KvzGrUFxZKStpZSTOxGHd2UjHuCKW4XsY7Ws4UbEYDuzDaPzNN+zGPG67hXg8Kxb+Qq5OZnLSvpSsM/fZpW/XdUCXdqd2+wiBxwFd+D+LVO7KT00GgQjH+kOT04j/xNd58O2hEt5HFdSxzSQssa4C7zjkA56kf5FcesmiMke+G/SUg7vLkQqD2wCM/ma6nwXc6BbagPNm1NASqlvLiYYycnBOPT9ea9DA2hWjK6PLzO88PNWf3Gde39zDM6wX90AGyVeRuvr1I9qo3DMqESyyF1xu+bLFj9euBgV3niHT/BOnahMnn+IJZEOQ0a2+zJ5HfIx6Gudk/4RCW4IjPiExrlmLrBnGfb/PIq6tFqTTkvvOXD4qM4KUYStvsc3Y3KR5MkUc2OQkgBz3xkjIH0xXS+HZtSutStZEt1MEbEiPyylvt7528kfiT+dccj/OcxZ7bQcV3fhvxFd6fpl1bxzxx28qEu3lrvX/toRu9uoHsa+frJ8uiP0LKnGVWPtJNKOunl6mLrXm32pTu4jSJHKncdqR+3HT2UZP1rEZ7C0B/cyXc395yUjH4D5j+JH0qTUbo3Mgc4/wBhBwqj6dqpYRMmUlj/AHAf5nt/OtIKyODGVPa1JS8y/b6tqUu6Oy8q1THzGCNYto936/majmkV8+feXF7KTjCudmf948n8B+NVC0tx8pZUiTnjhE9/r+tON75SmK1+QEYMp4dvXnsPYfiTWhxM0Yp5rJVjeSO3x0jA8x19yGyFP5H2qtJcGXc8kccqghcsQGYe35elZwOcBenr/Wn/AGhlw2TuPA9lpiepet7z7NJujLoy/d8tsg1JfTfbQZwoWYDDkjG8f41QSVlAKIhApzedODlgB6DiqTJasaVlNHp6+cf3k7oCCBwgPp7+9QXd3HcTmR43Yk/xy9fxqmTNApTcdvZTTfMcncQPXOapESLkV4YMeXFCp55IycfXvUs97OVzcbJo3yA6kqp9srj8jWUHHIH4U5JXQELwHHKnowo5iHEmXETBoJ5LcnpluP8Avof4VNLqN4CEvFS5GP8AlsoYkeof735GqQcR5KZMbdUPY+/+NSo5C4Qb4SeY27H/AD3FCBjwltcNmM/Z3P8AC7ZQ/wDAuo/H86v6cJbW6jGMOOxxyPb1rOaJCCYsnHJB6r/iPer1nbXZWFREzRSMRGMjBPfHpW1K6lexjVacWm9PM3tbt7p54WhjeVmUKDCCxX1X1B7YNY81rdRxBfs9wGdsH92wBb+7069z+FdPb6Lr91p6/Y7S5aRW274plViP7rDd+tY03hrxNGWLadqC7MsfmPB7nr1rsxFOTfMovXyPNw9emvcc46ea/wAz/9k=" alt="NALA" />
+          <div>
+            <div style="font-weight:900;color:#fff;letter-spacing:0.12em;font-size:11.5px;">NALA</div>
+            <div id="nalaStatusSub" style="font-size:10px;color:#34d399;font-weight:700;">Local Machine ●</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 5. HERO TRUE-3D PERFORMANCE RELIEF -->
+      <section id="reliefPanel" class="panel-card">
+        <div class="relief-head">
+          <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+            <strong id="reliefTitle" style="font-size:14px;color:#fff;">CPU · -- Logical Threads · 60 Sekunden</strong>
+            <span id="liveDotBadge" style="background:rgba(37,99,235,0.28);border:1px solid rgba(96,165,250,0.5);color:#bfdbfe;padding:2px 8px;border-radius:999px;font-size:10.5px;font-weight:700;">● Live 60 FPS</span>
+          </div>
+          <div style="display:flex;align-items:center;gap:7px;flex-wrap:wrap;">
+            <button id="btnOrbitTop" class="btn-action btn-ghost active" onclick="toggleOrbit360()">🪐 360° Orbit</button>
+            <button id="btnWireTop" class="btn-action btn-ghost" onclick="toggleWireOnly()">🕸️ Wireframe</button>
+            <button class="btn-action btn-sky" onclick="toggleNativeFullscreen()">⛶ Vollbild</button>
+            <button class="btn-action btn-emerald" onclick="openScreensaver(true)">🖥️ Screensaver</button>
+          </div>
+        </div>
+
+        <div class="relief-grid">
+          <div>
+            <div id="reliefViewport" class="relief-viewport">
+              <canvas id="relief3dCanvas"></canvas>
+            </div>
+            <div class="relief-playback">
+              <div style="display:flex;align-items:center;gap:6px;">
+                <button id="btnPlayLive" class="btn-action btn-sky" onclick="setPaused(false)">▶ Live</button>
+                <button id="btnPause" class="btn-action btn-ghost" onclick="setPaused(true)">⏸ Pause</button>
+                <button class="btn-action btn-ghost" onclick="triggerSpike()">⚡ Peak-Test</button>
+              </div>
+              <div style="display:flex;align-items:center;gap:6px;">
+                <button class="btn-action btn-ghost" onclick="resetCameraAndOrbit()">📷 Reset</button>
+                <button class="btn-action btn-ghost" onclick="stepPerspective()">📐 Perspektive</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- RIGHT INSPECTOR PANEL (SINGLE CLEAN CONTROLS) -->
+          <div class="inspector-box">
+            <div style="display:flex;justify-content:space-between;align-items:center;">
+              <strong style="color:#fff;font-size:12px;">3D Relief · Ansicht</strong>
+              <span id="inspThreadCount" style="font-family:ui-monospace,monospace;font-size:10.5px;color:#7dd3fc;">-- Ch</span>
+            </div>
+
+            <div class="ctrl-row">
+              <div class="ctrl-label"><span>Biom / Skin</span></div>
+              <div class="pulldown-wrap" style="width:100%;">
+                <select id="sideBiomeSelect" class="nala-select" style="width:100%;" onchange="setPalette(this.value)">
+                  <option value="himalaya">🏔️ Himalaya (Grün → Schnee)</option>
+                  <option value="snowpeaks">❄️ Matterhorn Schnee-Gipfel</option>
+                  <option value="forest">🌲 Tannenwald &amp; Alpengipfel</option>
+                  <option value="hyperlava">🌋 Hyper-Magma / Krakatau</option>
+                  <option value="aurora">🌈 NALA Aurora (Wireframe)</option>
+                  <option value="alpine">🏔️ Alpine Gold</option>
+                  <option value="lava">🔥 Vulkan / Lava</option>
+                  <option value="emerald">🟢 Emerald Matrix</option>
+                  <option value="ice">🧊 Ice Glacier</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="ctrl-row">
+              <div class="ctrl-label"><span>360° Orbit-Speed</span><span id="lblOrbitSpd">0.4x</span></div>
+              <input id="rngOrbitSpd" type="range" min="0.1" max="2.5" step="0.1" value="0.4" oninput="orbitSpeed=parseFloat(this.value);document.getElementById('lblOrbitSpd').textContent=this.value+'x';" />
+            </div>
+
+            <div class="ctrl-row">
+              <div class="ctrl-label"><span>Höhe (Auslastung)</span><span id="lblHeightGain">100%</span></div>
+              <input id="rngHeightGain" type="range" min="0.4" max="1.6" step="0.05" value="1.0" oninput="heightGain=parseFloat(this.value);document.getElementById('lblHeightGain').textContent=Math.round(heightGain*100)+'%';" />
+            </div>
+
+            <div class="ctrl-row">
+              <div class="ctrl-label"><span>Glättung</span><span id="lblSmooth">0.4</span></div>
+              <input id="rngSmooth" type="range" min="0.0" max="0.85" step="0.05" value="0.4" oninput="smoothing=parseFloat(this.value);document.getElementById('lblSmooth').textContent=smoothing.toFixed(2);" />
+            </div>
+
+            <div class="toggle-row">
+              <span>360° Planeten-Orbit</span>
+              <button id="swOrbit" class="switch-btn on" onclick="toggleOrbit360()"></button>
+            </div>
+            <div class="toggle-row">
+              <span>Gitterlinien (3D Mesh)</span>
+              <button id="swGrid" class="switch-btn on" onclick="showGrid=!showGrid;this.classList.toggle('on',showGrid);"></button>
+            </div>
+            <div class="toggle-row">
+              <span>Peaks markieren</span>
+              <button id="swPeaks" class="switch-btn on" onclick="showPeaks=!showPeaks;this.classList.toggle('on',showPeaks);"></button>
+            </div>
+            <div class="toggle-row">
+              <span>Gipfel-Callout HUD</span>
+              <button id="swCallout" class="switch-btn on" onclick="showCallout=!showCallout;this.classList.toggle('on',showCallout);"></button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 6. DYNAMIC CPU THREAD MATRIX & REAL LOCAL HARDWARE INVENTORY -->
+      <section id="threadMatrixPanel" class="bottom-grid">
+        <div class="panel-card">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+            <strong id="matrixTitle" style="font-size:13px;color:#fff;">CPU Thread Matrix · -- Logische Threads</strong>
+            <span style="font-size:10.5px;color:#94a3b8;">Exakt die erkannten Threads dieser Maschine</span>
+          </div>
+          <div id="threadMatrixGrid" class="thread-matrix"></div>
+        </div>
+
+        <div class="panel-card">
+          <div style="display:flex;justify-content:space-between;align-items:center;">
+            <strong style="font-size:13px;color:#fff;">Erkannte Hardware (Diese Maschine)</strong>
+            <span style="font-size:10.5px;color:#34d399;font-weight:700;">Live Auto-Detect</span>
+          </div>
+          <div class="hw-kv-list">
+            <div class="hw-kv"><span>Maschine</span><strong id="invHost">--</strong></div>
+            <div class="hw-kv"><span>CPU</span><strong id="invCpu">--</strong></div>
+            <div class="hw-kv"><span>Kerne / Threads</span><strong id="invCores">--</strong></div>
+            <div class="hw-kv"><span>GPU(s)</span><strong id="invGpu">--</strong></div>
+            <div class="hw-kv"><span>Arbeitsspeicher</span><strong id="invRam">--</strong></div>
+            <div class="hw-kv"><span>Speicher (Root)</span><strong id="invDisk">--</strong></div>
+            <div class="hw-kv"><span>System / Arch</span><strong id="invOs">--</strong></div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- 7. FULLSCREEN 360° SCREENSAVER OVERLAY -->
+  <div id="saverOverlay" class="saver-overlay">
+    <div class="saver-hud-top">
+      <div style="display:flex;align-items:center;gap:12px;">
+        <img src="data:image/jpeg;base64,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" alt="NALA" style="width:42px;height:42px;border-radius:10px;border:1px solid rgba(56,189,248,0.5);object-fit:cover;" />
+        <div>
+          <div style="display:flex;align-items:center;gap:8px;">
+            <strong style="font-size:16px;color:#fff;">NALA-HWSensors v3.0 · 360° 3D Performance Relief</strong>
+            <span id="saverBiomeBadge" class="ver-pill">🏔️ Himalaya</span>
+            <span id="saverAngleBadge" class="ver-pill">Orbit 0°</span>
+          </div>
+          <div id="saverSubLine" style="font-size:11.5px;color:#94a3b8;margin-top:2px;">Local Machine · 60 FPS Echtzeit-3D-Mesh</div>
+        </div>
+      </div>
+      <div id="saverClock" class="saver-clock">--:--</div>
+    </div>
+
+    <canvas id="screensaver3dCanvas"></canvas>
+
+    <div class="saver-dock">
+      <div class="pulldown-wrap">
+        <select id="saverBiomeSelect" class="nala-select" onchange="setPalette(this.value)">
+          <option value="himalaya">🏔️ Himalaya (Grün → Schnee)</option>
+          <option value="snowpeaks">❄️ Matterhorn Schnee-Gipfel</option>
+          <option value="forest">🌲 Tannenwald &amp; Alpengipfel</option>
+          <option value="hyperlava">🌋 Hyper-Magma / Krakatau</option>
+          <option value="aurora">🌈 NALA Aurora (Wireframe)</option>
+          <option value="alpine">🏔️ Alpine Gold</option>
+          <option value="lava">🔥 Vulkan / Lava</option>
+          <option value="emerald">🟢 Emerald Matrix</option>
+          <option value="ice">🧊 Ice Glacier</option>
+        </select>
+      </div>
+      <button id="saverOrbitBtn" class="btn-action btn-sky" onclick="toggleOrbit360()">🪐 360° Orbit: EIN</button>
+      <label style="display:inline-flex;align-items:center;gap:6px;color:#cbd5e1;font-size:11px;">
+        Speed:
+        <input id="saverSpeedSlider" type="range" min="0.1" max="2.5" step="0.1" value="0.4" style="width:76px;" oninput="orbitSpeed=parseFloat(this.value);document.getElementById('rngOrbitSpd').value=this.value;document.getElementById('lblOrbitSpd').textContent=this.value+'x';" />
+      </label>
+      <button class="btn-action btn-emerald" onclick="toggleNativeFullscreen()">⛶ Vollbild</button>
+      <button class="btn-action btn-indigo" onclick="installMacScreenSaver()">💾 .saver</button>
+      <button class="btn-action" style="background:#dc2626;border-color:#f87171;" onclick="closeScreensaver()">✕ Beenden (ESC)</button>
+    </div>
+  </div>
+
+  <!-- 8. SETTINGS & OPTIONAL KEYCHAIN REMOTE NODE MODAL (EMPTY BY DEFAULT!) -->
+  <div id="settingsModal" class="modal-backdrop" onclick="if(event.target===this)closeSettingsModal()">
+    <div class="modal-box">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+        <strong style="font-size:15px;color:#fff;">⚙️ Einstellungen &amp; Optionale Remote Nodes</strong>
+        <button onclick="closeSettingsModal()" style="background:none;border:none;color:#94a3b8;font-size:18px;cursor:pointer;">✕</button>
+      </div>
+      <p style="margin:0 0 12px;color:#94a3b8;font-size:11.5px;line-height:1.45;">
+        Standardmäßig zeigt NALA-HWSensors <strong>ausschließlich die echte lokale Hardware dieser Maschine</strong>.
+        Optional kannst du eigene Remote-Server hinzufügen — Zugangsdaten werden in der nativen macOS-App ausschließlich im verschlüsselten <strong>macOS Keychain</strong> gespeichert (nie im Code oder auf GitHub).
+      </p>
+
+      <div style="display:flex;flex-direction:column;gap:9px;">
+        <label style="font-size:11px;color:#cbd5e1;font-weight:700;">
+          Node-Name
+          <input id="inpNodeName" class="field-input" placeholder="z. B. Mein Server" />
+        </label>
+        <label style="font-size:11px;color:#cbd5e1;font-weight:700;">
+          HTTPS Endpoint (optional)
+          <input id="inpNodeEndpoint" class="field-input" placeholder="https://mein-server.local:8768" />
+        </label>
+        <label style="font-size:11px;color:#cbd5e1;font-weight:700;">
+          Access Token (nur lokal im macOS Keychain gespeichert)
+          <input id="inpNodeToken" type="password" class="field-input" placeholder="Optionales Token" />
+        </label>
+        <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:6px;">
+          <button class="btn-action btn-ghost" onclick="closeSettingsModal()">Schließen</button>
+          <button class="btn-action btn-sky" onclick="saveOptionalRemoteNode()">Im Keychain speichern</button>
+        </div>
+      </div>
+
+      <div id="savedNodesModalList" style="margin-top:14px;border-top:1px solid var(--border-subtle);padding-top:10px;font-size:11px;color:#94a3b8;">
+        Keine Remote Nodes konfiguriert — nur lokale Maschine aktiv.
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // 1. PURE DYNAMIC HARDWARE STATE (ZERO HARDCODED PRIVATE SPECS!)
+    // =========================================================================
+    function detectBrowserGPU() {
+      try {
+        const c = document.createElement('canvas');
+        const gl = c.getContext('webgl') || c.getContext('experimental-webgl');
+        if (!gl) return 'System GPU';
+        const dbg = gl.getExtension('WEBGL_debug_renderer_info');
+        if (dbg) {
+          const r = gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL);
+          if (r) return String(r).replace(/^ANGLE \((?:Apple,\s*)?/, '').replace(/\)$/, '').split(',')[0].trim();
+        }
+        return gl.getParameter(gl.RENDERER) || 'System GPU';
+      } catch (_) {
+        return 'System GPU';
+      }
+    }
+
+    function detectBrowserOS() {
+      const ua = navigator.userAgent || '';
+      if (/Mac OS X|Macintosh/.test(ua)) return 'macOS (Browser Preview)';
+      if (/Linux|Ubuntu/.test(ua)) return 'Linux (Browser Preview)';
+      if (/Windows/.test(ua)) return 'Windows (Browser Preview)';
+      return 'Local System';
+    }
+
+    const browserThreads = Math.max(2, Number(navigator.hardwareConcurrency) || 8);
+    const browserMemGB = Number(navigator.deviceMemory) || 0;
+
+    const hwState = {
+      isNative: false,
+      hostName: 'This Machine',
+      hwModel: '',
+      cpuBrand: browserThreads + '-Thread CPU',
+      arch: '',
+      osVersion: detectBrowserOS(),
+      physicalCores: Math.max(1, Math.round(browserThreads / 2)),
+      logicalCores: browserThreads,
+      cpuPercent: 18,
+      coreLoads: Array.from({ length: browserThreads }, (_, i) => 12 + ((i * 7) % 28)),
+      gpuName: detectBrowserGPU(),
+      gpuCount: 1,
+      gpuMemoryGB: 0,
+      gpuUnified: false,
+      gpuPercent: 14,
+      gpus: [],
+      ramPercent: 42,
+      ramUsedGB: browserMemGB ? +(browserMemGB * 0.42).toFixed(1) : 0,
+      ramTotalGB: browserMemGB,
+      diskPercent: 0,
+      diskUsedGB: 0,
+      diskTotalGB: 0,
+      hasBattery: false,
+      batteryPercent: 100,
+      isCharging: true,
+      batteryTimeMinutes: -1,
+      netUpKBps: 0,
+      netDownKBps: 0,
+      netInterface: 'local',
+      thermalState: 'Nominal',
+      uptimeSeconds: 0
+    };
+
+    const histBuffers = {
+      cpu: Array(24).fill(15),
+      gpu: Array(24).fill(12),
+      ram: Array(24).fill(40),
+      disk: Array(24).fill(25),
+      net: Array(24).fill(10),
+      therm: Array(24).fill(22),
+      power: Array(24).fill(85)
+    };
+
+    function pushHist(key, val) {
+      const arr = histBuffers[key];
+      arr.shift();
+      arr.push(Math.max(2, Math.min(100, val)));
+    }
+
+    // Browser Battery API (non-blocking, when opened standalone in browser)
+    if (navigator.getBattery) {
+      navigator.getBattery().then(bat => {
+        const applyBat = () => {
+          if (hwState.isNative) return;
+          hwState.hasBattery = true;
+          hwState.batteryPercent = Math.round(bat.level * 100);
+          hwState.isCharging = bat.charging;
+          syncAllMetricsToDOM();
+        };
+        applyBat();
+        bat.addEventListener('levelchange', applyBat);
+        bat.addEventListener('chargingchange', applyBat);
+      }).catch(() => {});
+    }
+
+    // Native macOS Swift Telemetry Bridge
+    window.updateNativeTelemetry = function (data) {
+      if (!data || typeof data !== 'object') return;
+      hwState.isNative = true;
+      if (data.hostName) hwState.hostName = data.hostName;
+      if (data.hwModel) hwState.hwModel = data.hwModel;
+      if (data.cpuBrand) hwState.cpuBrand = data.cpuBrand;
+      if (data.arch) hwState.arch = data.arch;
+      if (data.osVersion) hwState.osVersion = data.osVersion;
+      if (typeof data.physicalCores === 'number' && data.physicalCores > 0) hwState.physicalCores = data.physicalCores;
+      if (typeof data.logicalCores === 'number' && data.logicalCores > 0) hwState.logicalCores = data.logicalCores;
+      if (typeof data.cpuPercent === 'number') hwState.cpuPercent = data.cpuPercent;
+      if (Array.isArray(data.coreLoads) && data.coreLoads.length > 0) hwState.coreLoads = data.coreLoads.slice();
+      if (data.gpuName) hwState.gpuName = data.gpuName;
+      if (typeof data.gpuCount === 'number') hwState.gpuCount = data.gpuCount;
+      if (typeof data.gpuMemoryGB === 'number') hwState.gpuMemoryGB = data.gpuMemoryGB;
+      if (typeof data.gpuUnified === 'boolean') hwState.gpuUnified = data.gpuUnified;
+      if (typeof data.gpuPercent === 'number') hwState.gpuPercent = data.gpuPercent;
+      if (Array.isArray(data.gpus)) hwState.gpus = data.gpus;
+      if (typeof data.ramPercent === 'number') hwState.ramPercent = data.ramPercent;
+      if (typeof data.ramUsedGB === 'number') hwState.ramUsedGB = data.ramUsedGB;
+      if (typeof data.ramTotalGB === 'number') hwState.ramTotalGB = data.ramTotalGB;
+      if (typeof data.diskPercent === 'number') hwState.diskPercent = data.diskPercent;
+      if (typeof data.diskUsedGB === 'number') hwState.diskUsedGB = data.diskUsedGB;
+      if (typeof data.diskTotalGB === 'number') hwState.diskTotalGB = data.diskTotalGB;
+      if (typeof data.hasBattery === 'boolean') hwState.hasBattery = data.hasBattery;
+      if (typeof data.batteryPercent === 'number') hwState.batteryPercent = data.batteryPercent;
+      if (typeof data.isCharging === 'boolean') hwState.isCharging = data.isCharging;
+      if (typeof data.batteryTimeMinutes === 'number') hwState.batteryTimeMinutes = data.batteryTimeMinutes;
+      if (typeof data.netUpKBps === 'number') hwState.netUpKBps = data.netUpKBps;
+      if (typeof data.netDownKBps === 'number') hwState.netDownKBps = data.netDownKBps;
+      if (data.netInterface) hwState.netInterface = data.netInterface;
+      if (data.thermalState) hwState.thermalState = data.thermalState;
+      if (typeof data.uptimeSeconds === 'number') hwState.uptimeSeconds = data.uptimeSeconds;
+
+      pushHist('cpu', hwState.cpuPercent);
+      pushHist('gpu', hwState.gpuPercent);
+      pushHist('ram', hwState.ramPercent);
+      pushHist('disk', hwState.diskPercent);
+      pushHist('net', Math.min(100, Math.round((hwState.netDownKBps + hwState.netUpKBps) / 40)));
+      const thermScore = hwState.thermalState === 'Critical' ? 95 : hwState.thermalState === 'Hot' ? 78 : hwState.thermalState === 'Warm' ? 54 : 28;
+      pushHist('therm', thermScore);
+      pushHist('power', hwState.hasBattery ? hwState.batteryPercent : 100);
+
+      syncAllMetricsToDOM();
+    };
+
+    window.updateSavedRemoteNodes = function (nodes) {
+      const list = Array.isArray(nodes) ? nodes : [];
+      const sec = document.getElementById('remoteNodesSection');
+      const sideList = document.getElementById('remoteNodesList');
+      const modalList = document.getElementById('savedNodesModalList');
+      if (!list.length) {
+        sec.style.display = 'none';
+        sideList.innerHTML = '';
+        modalList.textContent = 'Keine Remote Nodes konfiguriert — nur lokale Maschine aktiv.';
+        return;
+      }
+      sec.style.display = 'block';
+      sideList.innerHTML = list.map(n => `
+        <div class="host-card remote">
+          <div class="host-row">
+            <strong style="color:#e2e8f0;font-size:11.5px;">${escapeHtml(n.name)}</strong>
+            <span style="font-size:9.5px;color:#94a3b8;">Keychain</span>
+          </div>
+          <div style="font-size:10px;color:#64748b;margin-top:2px;">${escapeHtml(n.host || '')}</div>
+        </div>`).join('');
+      modalList.innerHTML = list.map(n => `
+        <div style="display:flex;justify-content:space-between;align-items:center;padding:5px 0;border-bottom:1px solid rgba(148,163,184,0.1);">
+          <span><strong style="color:#fff;">${escapeHtml(n.name)}</strong> (${escapeHtml(n.host || '')})</span>
+          <button class="ticker-btn" style="color:#fca5a5;" onclick="removeRemoteNode('${escapeHtml(n.id)}')">Entfernen</button>
+        </div>`).join('');
+    };
+
+    function escapeHtml(s) {
+      return String(s).replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
+    }
+
+    function fmtRate(kbps) {
+      if (kbps >= 1024 * 1024) return (kbps / (1024 * 1024)).toFixed(2) + ' GB/s';
+      if (kbps >= 1024) return (kbps / 1024).toFixed(1) + ' MB/s';
+      return kbps + ' KB/s';
+    }
+
+    function fmtUptime(sec) {
+      if (!sec || sec <= 0) return 'Live Session';
+      const d = Math.floor(sec / 86400);
+      const h = Math.floor((sec % 86400) / 3600);
+      const m = Math.floor((sec % 3600) / 60);
+      return d > 0 ? `Uptime ${d}d ${h}h` : `Uptime ${h}h ${m}m`;
+    }
+
+    function setRing(id, pct) {
+      const el = document.getElementById(id);
+      if (!el) return;
+      const circ = 182.2;
+      const clamped = Math.max(0, Math.min(100, pct));
+      el.setAttribute('stroke-dashoffset', (circ * (1 - clamped / 100)).toFixed(1));
+    }
+
+    function drawMiniHist(canvasId, values, colorHex) {
+      const c = document.getElementById(canvasId);
+      if (!c) return;
+      const dpr = window.devicePixelRatio || 1;
+      const w = c.clientWidth || 120;
+      const h = c.clientHeight || 18;
+      if (c.width !== Math.floor(w * dpr) || c.height !== Math.floor(h * dpr)) {
+        c.width = Math.floor(w * dpr);
+        c.height = Math.floor(h * dpr);
+      }
+      const ctx = c.getContext('2d');
+      ctx.save();
+      ctx.scale(dpr, dpr);
+      ctx.clearRect(0, 0, w, h);
+      const n = values.length;
+      const gap = 2;
+      const bw = Math.max(2, (w - gap * (n - 1)) / n);
+      ctx.fillStyle = colorHex;
+      for (let i = 0; i < n; i++) {
+        const bh = Math.max(2, (values[i] / 100) * (h - 2));
+        ctx.globalAlpha = 0.35 + (i / n) * 0.65;
+        ctx.fillRect(i * (bw + gap), h - bh, bw, bh);
+      }
+      ctx.restore();
+    }
+
+    let renderedThreadCount = 0;
+
+    function syncThreadMatrixDOM() {
+      const n = Math.max(1, hwState.logicalCores);
+      const grid = document.getElementById('threadMatrixGrid');
+      document.getElementById('matrixTitle').textContent = `CPU Thread Matrix · ${n} Logische Threads`;
+      if (renderedThreadCount !== n) {
+        renderedThreadCount = n;
+        let html = '';
+        for (let i = 0; i < n; i++) {
+          html += `
+            <div class="thread-cell">
+              <div class="thread-cell-top"><span>T${i}</span><strong id="tVal-${i}">0%</strong></div>
+              <div class="thread-bar-bg"><div id="tBar-${i}" class="thread-bar-fill" style="width:0%;background:#10b981;"></div></div>
+            </div>`;
+        }
+        grid.innerHTML = html;
+      }
+      for (let i = 0; i < n; i++) {
+        const v = Math.max(0, Math.min(100, Math.round(hwState.coreLoads[i] ?? hwState.cpuPercent)));
+        const valEl = document.getElementById(`tVal-${i}`);
+        const barEl = document.getElementById(`tBar-${i}`);
+        if (valEl) valEl.textContent = v + '%';
+        if (barEl) {
+          barEl.style.width = v + '%';
+          barEl.style.background = v > 80 ? '#f43f5e' : v > 55 ? '#f59e0b' : v > 30 ? '#38bdf8' : '#10b981';
+        }
+      }
+    }
+
+    function syncAllMetricsToDOM() {
+      const n = hwState.logicalCores;
+      document.getElementById('mbCpu').textContent = hwState.cpuPercent + '%';
+      document.getElementById('mbGpu').textContent = hwState.gpuPercent + '%';
+      document.getElementById('mbRam').textContent = hwState.ramPercent + '%';
+      document.getElementById('mbPower').textContent = hwState.hasBattery
+        ? (hwState.isCharging ? `⚡ ${hwState.batteryPercent}%` : `🔋 ${hwState.batteryPercent}%`)
+        : '🔌 AC';
+
+      document.getElementById('sideHostName').textContent = hwState.hostName;
+      document.getElementById('sideHostSub').textContent = `${hwState.cpuBrand} · ${n}T`;
+      document.getElementById('hostBadge').textContent = `${hwState.hostName} · ${hwState.cpuBrand} (${n} Threads)`;
+      document.getElementById('telemetrySourceBadge').textContent = hwState.isNative
+        ? `● Native Live (${hwState.arch || 'Local'})`
+        : `● Local Browser Preview (${n} Threads)`;
+
+      document.getElementById('reliefTitle').textContent = `CPU · ${n} Logical Threads · 60 Sekunden`;
+      document.getElementById('inspThreadCount').textContent = `${n} Ch`;
+      document.getElementById('saverSubLine').textContent = `${hwState.hostName} · ${hwState.cpuBrand} · ${n} Logical Threads · 60 FPS`;
+
+      // Gauges
+      document.getElementById('valCpu').textContent = hwState.cpuPercent + '%';
+      document.getElementById('subCpuThreads').textContent = `${n} Threads`;
+      document.getElementById('footCpu').textContent = hwState.cpuBrand;
+      setRing('ringCpu', hwState.cpuPercent);
+
+      document.getElementById('valGpu').textContent = hwState.gpuPercent + '%';
+      document.getElementById('subGpuMem').textContent = hwState.gpuMemoryGB > 0
+        ? `${hwState.gpuMemoryGB} GB ${hwState.gpuUnified ? 'UMA' : 'VRAM'}`
+        : (hwState.gpuCount > 1 ? `${hwState.gpuCount} GPUs` : 'Active');
+      document.getElementById('footGpu').textContent = hwState.gpuName;
+      setRing('ringGpu', hwState.gpuPercent);
+
+      document.getElementById('valRam').textContent = hwState.ramPercent + '%';
+      document.getElementById('subRamRatio').textContent = hwState.ramTotalGB > 0
+        ? `${hwState.ramUsedGB}/${Math.round(hwState.ramTotalGB)}G`
+        : 'System';
+      document.getElementById('footRam').textContent = hwState.ramTotalGB > 0
+        ? `${hwState.ramUsedGB} / ${Math.round(hwState.ramTotalGB)} GB`
+        : 'Browser Memory API N/A';
+      setRing('ringRam', hwState.ramPercent);
+
+      document.getElementById('valDisk').textContent = hwState.diskTotalGB > 0 ? (hwState.diskPercent + '%') : '--';
+      document.getElementById('subDiskCap').textContent = hwState.diskTotalGB > 0
+        ? `${Math.round(hwState.diskUsedGB)}/${Math.round(hwState.diskTotalGB)}G`
+        : 'Native App';
+      document.getElementById('footDisk').textContent = hwState.diskTotalGB > 0
+        ? `${(hwState.diskUsedGB / 1000).toFixed(2)} / ${(hwState.diskTotalGB / 1000).toFixed(2)} TB`
+        : 'Run Native App for Disk';
+      setRing('ringDisk', hwState.diskPercent);
+
+      document.getElementById('valNetDown').textContent = fmtRate(hwState.netDownKBps);
+      document.getElementById('valNetUp').textContent = fmtRate(hwState.netUpKBps);
+      document.getElementById('footNet').textContent = hwState.isNative ? `Interface ${hwState.netInterface}` : 'Local Interface';
+
+      document.getElementById('valTherm').textContent = hwState.thermalState;
+      document.getElementById('footTherm').textContent = fmtUptime(hwState.uptimeSeconds);
+      const thermPct = hwState.thermalState === 'Critical' ? 96 : hwState.thermalState === 'Hot' ? 78 : hwState.thermalState === 'Warm' ? 55 : 26;
+      setRing('ringTherm', thermPct);
+
+      if (hwState.hasBattery) {
+        document.getElementById('valPower').textContent = hwState.batteryPercent + '%';
+        document.getElementById('subPower').textContent = hwState.isCharging ? 'Charging' : 'Battery';
+        document.getElementById('footPower').textContent = hwState.batteryTimeMinutes > 0
+          ? `${Math.floor(hwState.batteryTimeMinutes / 60)}h ${hwState.batteryTimeMinutes % 60}m`
+          : (hwState.isCharging ? 'AC Connected' : 'On Battery');
+        setRing('ringPower', hwState.batteryPercent);
+      } else {
+        document.getElementById('valPower').textContent = 'AC';
+        document.getElementById('subPower').textContent = 'Desktop';
+        document.getElementById('footPower').textContent = 'AC Power (No Battery)';
+        setRing('ringPower', 100);
+      }
+
+      // Hardware Inventory Card
+      document.getElementById('invHost').textContent = hwState.hwModel ? `${hwState.hostName} (${hwState.hwModel})` : hwState.hostName;
+      document.getElementById('invCpu').textContent = hwState.cpuBrand;
+      document.getElementById('invCores').textContent = `${hwState.physicalCores} Physical / ${hwState.logicalCores} Logical Threads`;
+      const gpuLabel = hwState.gpus.length > 1
+        ? hwState.gpus.map(g => g.name).join(' + ')
+        : (hwState.gpuMemoryGB > 0 ? `${hwState.gpuName} (${hwState.gpuMemoryGB} GB)` : hwState.gpuName);
+      document.getElementById('invGpu').textContent = gpuLabel;
+      document.getElementById('invRam').textContent = hwState.ramTotalGB > 0
+        ? `${hwState.ramUsedGB} GB / ${Math.round(hwState.ramTotalGB)} GB (${hwState.ramPercent}%)`
+        : 'Nur in nativer App auslesbar';
+      document.getElementById('invDisk').textContent = hwState.diskTotalGB > 0
+        ? `${Math.round(hwState.diskUsedGB)} GB / ${Math.round(hwState.diskTotalGB)} GB (${hwState.diskPercent}%)`
+        : 'Nur in nativer App auslesbar';
+      document.getElementById('invOs').textContent = hwState.arch ? `${hwState.osVersion} · ${hwState.arch}` : hwState.osVersion;
+
+      // Mini Histograms
+      drawMiniHist('histCpu', histBuffers.cpu, '#38bdf8');
+      drawMiniHist('histGpu', histBuffers.gpu, '#a855f7');
+      drawMiniHist('histRam', histBuffers.ram, '#f59e0b');
+      drawMiniHist('histDisk', histBuffers.disk, '#10b981');
+      drawMiniHist('histNet', histBuffers.net, '#0ea5e9');
+      drawMiniHist('histTherm', histBuffers.therm, '#fb923c');
+      drawMiniHist('histPower', histBuffers.power, '#34d399');
+
+      syncThreadMatrixDOM();
+      updateTickerContent();
+    }
+
+    // =========================================================================
+    // 2. LIVE REAL CLOCK & ANIMATED TICKER
+    // =========================================================================
+    function updateLiveClocks() {
+      const now = new Date();
+      const hh = String(now.getHours()).padStart(2, '0');
+      const mm = String(now.getMinutes()).padStart(2, '0');
+      const days = ['So.', 'Mo.', 'Di.', 'Mi.', 'Do.', 'Fr.', 'Sa.'];
+      document.getElementById('liveClockTop').textContent = `${days[now.getDay()]} ${hh}:${mm}`;
+      document.getElementById('saverClock').textContent = `${hh}:${mm}`;
+    }
+    updateLiveClocks();
+    setInterval(updateLiveClocks, 15000);
+
+    let tickerX = 0;
+    let tickerSpeed = 1.0;
+    let tickerPaused = false;
+    function toggleTickerPause() {
+      tickerPaused = !tickerPaused;
+      document.getElementById('tickerPauseBtn').textContent = tickerPaused ? '▶' : '⏸';
+    }
+    function updateTickerContent() {
+      const pwr = hwState.hasBattery ? `Battery ${hwState.batteryPercent}%` : 'AC Power';
+      const ram = hwState.ramTotalGB > 0 ? `RAM ${hwState.ramUsedGB}/${Math.round(hwState.ramTotalGB)} GB (${hwState.ramPercent}%)` : `RAM ${hwState.ramPercent}%`;
+      const msg = `● ${hwState.hostName} (${hwState.cpuBrand}, ${hwState.logicalCores} Threads)   •   CPU ${hwState.cpuPercent}%   •   GPU ${hwState.gpuName} ${hwState.gpuPercent}%   •   ${ram}   •   Thermal ${hwState.thermalState}   •   ${pwr}   •   Net ↓${fmtRate(hwState.netDownKBps)} ↑${fmtRate(hwState.netUpKBps)}   •   NALA-HWSensors v3.0 Zero-PII Local Hardware Monitor`;
+      document.getElementById('tickerText').textContent = msg + '     ///     ' + msg;
+    }
+
+    // =========================================================================
+    // 3. TRUE-3D TRIANGULATED MOUNTAIN RELIEF ENGINE (7 BIOMES + 360° ORBIT)
+    //    NZ=64 x NX=120 = 7,680 Quads / 15,360 Triangles @ 60 FPS
+    // =========================================================================
+    const NZ = 64;
+    const NX = 120;
+    let currentPalette = 'himalaya';
+    let wireOnly = false;
+    let orbitEnabled = true;
+    let orbitTheta = 0.25;
+    let orbitSpeed = 0.4;
+    let cameraAngle = 0.0;
+    let cameraPitch = 0.0;
+    let heightGain = 1.0;
+    let smoothing = 0.4;
+    let showGrid = true;
+    let showPeaks = true;
+    let showCallout = true;
+    let isPaused = false;
+    let phaseTick = 0;
+    let spikeBoost = 0;
+    let saverOpen = false;
+
+    const paletteNames = {
+      himalaya: '🏔️ Himalaya (Grün → Fels → Schnee)',
+      snowpeaks: '❄️ Matterhorn Schnee-Gipfel',
+      forest: '🌲 Tannenwald & Alpengipfel',
+      hyperlava: '🌋 Hyper-Magma / Krakatau',
+      aurora: '🌈 NALA Aurora',
+      alpine: '🏔️ Alpine Gold',
+      lava: '🔥 Vulkan / Lava',
+      emerald: '🟢 Emerald Matrix',
+      ice: '🧊 Ice Glacier'
+    };
+    const paletteOrder = Object.keys(paletteNames);
+
+    // Pre-allocated elevation history grid [NZ][NX]
+    const reliefHistory = Array.from({ length: NZ }, () => new Float32Array(NX));
+    const emberParticles = Array.from({ length: 42 }, (_, i) => ({
+      x: Math.random(),
+      y: Math.random(),
+      vy: 0.002 + Math.random() * 0.004,
+      r: 1.0 + Math.random() * 1.8,
+      phase: i * 0.7
+    }));
+
+    function ridgeNoise2D(u, v, t) {
+      // Multi-octave ridged multifractal (creates razor-sharp alpine spires & dendritic valleys!)
+      const n1 = 1.0 - Math.abs(Math.sin(u * 9.2 + Math.cos(v * 6.8 + t * 0.08) * 1.4));
+      const n2 = 1.0 - Math.abs(Math.cos(u * 21.5 - v * 17.3 + t * 0.14));
+      const n3 = 1.0 - Math.abs(Math.sin(u * 43.0 + v * 35.0 - t * 0.22));
+      const n4 = 1.0 - Math.abs(Math.cos(u * 79.0 - v * 61.0));
+      return Math.pow(n1, 2.2) * 0.44 + Math.pow(n2, 2.5) * 0.30 + Math.pow(n3, 2.8) * 0.17 + Math.pow(n4, 3.0) * 0.09;
+    }
+
+    // Precompute static 2D ridged multifractal alpine massif ONCE (15x faster, <1% CPU at 60 FPS!)
+    const staticMassif = Array.from({ length: NZ }, (_, z) => {
+      const row = new Float32Array(NX);
+      const vz = z / (NZ - 1);
+      const cz = vz * 2 - 1;
+      for (let x = 0; x < NX; x++) {
+        const u = x / (NX - 1);
+        const nx = u * 2 - 1;
+        const radDist = Math.sqrt(nx * nx * 0.92 + cz * cz * 1.05);
+        const islandEnv = Math.pow(Math.max(0, 1.0 - Math.pow(radDist / 1.02, 1.8)), 0.78);
+        const massif =
+          1.08 * Math.exp(-Math.pow((nx - 0.02) / 0.36, 2) - Math.pow((cz + 0.04) / 0.38, 2)) +
+          0.78 * Math.exp(-Math.pow((nx + 0.44) / 0.28, 2) - Math.pow((cz - 0.12) / 0.34, 2)) +
+          0.82 * Math.exp(-Math.pow((nx - 0.46) / 0.27, 2) - Math.pow((cz - 0.08) / 0.32, 2));
+        const crag = ridgeNoise2D(u, vz, 0.0);
+        row[x] = (14 + crag * 86) * (0.28 + massif * 0.86) * islandEnv;
+      }
+      return row;
+    });
+
+    function refreshMassifFromLiveThreads() {
+      const loads = hwState.coreLoads;
+      const count = Math.max(1, loads.length);
+      const spikeMul = (spikeBoost / 100) * 0.55;
+      const smoothAmt = smoothing * 0.22;
+      for (let z = 0; z < NZ; z++) {
+        const baseRow = staticMassif[z];
+        const outRow = reliefHistory[z];
+        const zWave = 0.94 + 0.06 * Math.sin(z * 0.22 + phaseTick * 0.55);
+        for (let x = 0; x < NX; x++) {
+          const threadIdx = Math.min(count - 1, (x * count / NX) | 0);
+          const rawLoad = loads[threadIdx] ?? hwState.cpuPercent;
+          const loadGain = 0.62 + (rawLoad / 100) * 0.76 + spikeMul;
+          const target = Math.min(100, baseRow[x] * loadGain * zWave);
+          outRow[x] = outRow[x] * 0.80 + target * 0.20;
+        }
+        if (smoothAmt > 0.01) {
+          for (let x = 1; x < NX - 1; x++) {
+            outRow[x] = outRow[x] * (1 - 2 * smoothAmt) + (outRow[x - 1] + outRow[x + 1]) * smoothAmt;
+          }
+        }
+      }
+    }
+
+    // Seed initial terrain immediately at t=0
+    for (let z = 0; z < NZ; z++) {
+      const loads = hwState.coreLoads;
+      const count = Math.max(1, loads.length);
+      for (let x = 0; x < NX; x++) {
+        const threadIdx = Math.min(count - 1, (x * count / NX) | 0);
+        const rawLoad = loads[threadIdx] ?? hwState.cpuPercent;
+        reliefHistory[z][x] = Math.min(100, staticMassif[z][x] * (0.68 + (rawLoad / 100) * 0.72));
+      }
+    }
+
+    function stepTerrainSimulation() {
+      if (isPaused) return;
+      phaseTick += 0.22;
+      spikeBoost *= 0.90;
+
+      if (!hwState.isNative && Math.floor(phaseTick * 4) % 10 === 0) {
+        let sum = 0;
+        for (let i = 0; i < hwState.logicalCores; i++) {
+          const v = Math.max(6, Math.min(92, Math.round(24 + Math.sin(phaseTick * 0.35 + i * 0.9) * 18 + Math.cos(phaseTick * 0.21 - i * 0.5) * 12 + spikeBoost * 0.35)));
+          hwState.coreLoads[i] = v;
+          sum += v;
+        }
+        hwState.cpuPercent = Math.round(sum / hwState.logicalCores);
+        hwState.gpuPercent = Math.max(5, Math.min(88, Math.round(16 + Math.sin(phaseTick * 0.22) * 10 + hwState.cpuPercent * 0.25)));
+        pushHist('cpu', hwState.cpuPercent);
+        pushHist('gpu', hwState.gpuPercent);
+        syncAllMetricsToDOM();
+      }
+
+      if (Math.floor(phaseTick * 4) % 3 === 0) {
+        refreshMassifFromLiveThreads();
+      }
+    }
+
+    function mixRGB(c1, c2, t) {
+      const u = Math.max(0, Math.min(1, t));
+      return [
+        Math.round(c1[0] + (c2[0] - c1[0]) * u),
+        Math.round(c1[1] + (c2[1] - c1[1]) * u),
+        Math.round(c1[2] + (c2[2] - c1[2]) * u)
+      ];
+    }
+
+    function getAuroraColor(nx, nz, hNorm, crestBoost) {
+      const u = Math.max(0, Math.min(1, (nx + 1) * 0.5));
+      let rgb;
+      if (u < 0.34) rgb = mixRGB([249, 115, 22], [250, 204, 21], u / 0.34);
+      else if (u < 0.66) rgb = mixRGB([236, 72, 153], [168, 85, 247], (u - 0.34) / 0.32);
+      else rgb = mixRGB([56, 189, 248], [16, 185, 129], (u - 0.66) / 0.34);
+      const lift = 0.55 + hNorm * 0.55 + crestBoost * 0.3;
+      return [Math.min(255, Math.round(rgb[0] * lift)), Math.min(255, Math.round(rgb[1] * lift)), Math.min(255, Math.round(rgb[2] * lift))];
+    }
+
+    function getHimalayaRGB(nx, nz, hNorm, slopeX, light, crestBoost) {
+      const jitter = Math.sin(nx * 14.0 + nz * 9.0) * 0.025 + Math.cos(nx * 23.0 - nz * 15.0) * 0.015;
+      const h = Math.max(0, Math.min(1, hNorm + jitter));
+      const steepness = Math.min(1, Math.abs(slopeX) * 0.085);
+      const colValleyGreen = [20, 88, 48];
+      const colAlpineMdw   = [52, 132, 58];
+      const colFieldBrown  = [126, 86, 48];
+      const colGreyRock    = [118, 126, 138];
+      const colHighSlate   = [168, 178, 192];
+      const colPureSnow    = [248, 252, 255];
+      let baseRGB;
+      if (h < 0.21) baseRGB = mixRGB(colValleyGreen, colAlpineMdw, h / 0.21);
+      else if (h < 0.39) baseRGB = mixRGB(colAlpineMdw, colFieldBrown, (h - 0.21) / 0.18);
+      else if (h < 0.57) baseRGB = mixRGB(colFieldBrown, colGreyRock, (h - 0.39) / 0.18);
+      else {
+        const snowT = Math.min(1, (h - 0.57) / 0.26);
+        const rockOrSnow = mixRGB(colHighSlate, colPureSnow, Math.pow(snowT, 0.72));
+        baseRGB = (steepness > 0.52 && h < 0.80) ? mixRGB(rockOrSnow, colGreyRock, (steepness - 0.52) * 0.85) : rockOrSnow;
+      }
+      const sun = 0.78 + Math.max(-0.35, light) * 0.46 + crestBoost * 0.28;
+      return [Math.min(255, Math.round(baseRGB[0] * sun)), Math.min(255, Math.round(baseRGB[1] * sun)), Math.min(255, Math.round(baseRGB[2] * sun))];
+    }
+
+    function getSnowPeaksRGB(nx, nz, hNorm, light, crestBoost) {
+      const h = Math.max(0, Math.min(1, hNorm + Math.sin(nx * 16 + nz * 11) * 0.022));
+      let rgb;
+      if (h < 0.30) rgb = mixRGB([24, 34, 52], [82, 98, 122], h / 0.30);
+      else if (h < 0.50) rgb = mixRGB([82, 98, 122], [186, 224, 252], (h - 0.30) / 0.20);
+      else rgb = mixRGB([186, 224, 252], [252, 254, 255], Math.min(1, (h - 0.50) / 0.28));
+      const shade = 0.76 + Math.max(-0.35, light) * 0.48 + crestBoost * 0.32;
+      return [Math.min(255, Math.round(rgb[0] * shade)), Math.min(255, Math.round(rgb[1] * shade)), Math.min(255, Math.round(rgb[2] * shade))];
+    }
+
+    function getForestRGB(nx, nz, hNorm, light, crestBoost) {
+      const h = Math.max(0, Math.min(1, hNorm + Math.cos(nx * 18 - nz * 12) * 0.02));
+      let rgb;
+      if (h < 0.44) rgb = mixRGB([12, 54, 28], [34, 124, 58], h / 0.44);
+      else if (h < 0.62) rgb = mixRGB([34, 124, 58], [126, 118, 112], (h - 0.44) / 0.18);
+      else rgb = mixRGB([142, 152, 166], [250, 253, 255], Math.min(1, (h - 0.62) / 0.22));
+      const mul = 0.76 + Math.max(-0.3, light) * 0.45 + crestBoost * 0.22;
+      return [Math.min(255, Math.round(rgb[0] * mul)), Math.min(255, Math.round(rgb[1] * mul)), Math.min(255, Math.round(rgb[2] * mul))];
+    }
+
+    function getHyperLavaRGB(nx, nz, hNorm, light, crest, crestBoost) {
+      const riverWave = Math.sin(nx * 9.5 + Math.sin(nz * 7.0 + phaseTick * 0.08) * 1.8);
+      if (hNorm < 0.22 && Math.abs(riverWave) < 0.24 && nz > 0.16 && nz < 0.88) {
+        const core = 1.0 - Math.abs(riverWave) / 0.24;
+        return [255, Math.min(255, Math.round(95 + core * 145)), Math.min(255, Math.round(15 + core * 90))];
+      }
+      const fissure = (hNorm > 0.12 && hNorm < 0.65 && crest < -0.35) ? Math.min(0.95, Math.abs(crest) * 0.28) : 0;
+      const heat = Math.pow(Math.max(0, hNorm - 0.12), 1.15) * 0.88 + crestBoost * 1.75 + fissure + Math.max(0, light) * 0.28;
+      if (heat < 0.28) {
+        const b = 10 + hNorm * 22 + Math.max(0, light) * 24;
+        return [Math.round(b * 1.35 + heat * 110), Math.round(b * 0.72), Math.round(b * 0.95)];
+      } else if (heat < 0.62) {
+        const t = (heat - 0.28) / 0.34;
+        return [Math.round(165 + t * 90), Math.round(20 + t * 115), Math.round(18 + t * 10)];
+      } else {
+        const t = Math.min(1, (heat - 0.62) / 0.42);
+        return [255, Math.round(140 + t * 115), Math.round(30 + t * 215)];
+      }
+    }
+
+    function getQuadFillStyle(hNorm, slopeX, slopeZ, crest, nx, nz, pal, isWire) {
+      const light = Math.max(-0.65, Math.min(0.85, slopeX * 0.105 - slopeZ * 0.042));
+      const crestBoost = Math.max(0, crest * 0.095);
+      if (isWire || pal === 'aurora') {
+        if (hNorm < 0.05) return 'rgb(5,8,16)';
+        const [sr, sg, sb] = getAuroraColor(nx, nz, hNorm, crestBoost);
+        const sh = (isWire ? 0.09 : 0.16) + Math.max(0, light) * 0.18 + Math.pow(hNorm, 1.5) * 0.22;
+        return `rgb(${Math.round(5 + sr * sh)},${Math.round(7 + sg * sh)},${Math.round(15 + sb * sh)})`;
+      }
+      if (pal === 'himalaya') { const [r, g, b] = getHimalayaRGB(nx, nz, hNorm, slopeX, light, crestBoost); return `rgb(${r},${g},${b})`; }
+      if (pal === 'snowpeaks') { const [r, g, b] = getSnowPeaksRGB(nx, nz, hNorm, light, crestBoost); return `rgb(${r},${g},${b})`; }
+      if (pal === 'forest') { const [r, g, b] = getForestRGB(nx, nz, hNorm, light, crestBoost); return `rgb(${r},${g},${b})`; }
+      if (pal === 'hyperlava') { const [r, g, b] = getHyperLavaRGB(nx, nz, hNorm, light, crest, crestBoost); return `rgb(${r},${g},${b})`; }
+      if (pal === 'lava') {
+        const heat = Math.pow(Math.max(0, hNorm - 0.18), 1.3) * 0.8 + crestBoost * 1.45 + Math.max(0, light) * 0.28;
+        if (heat < 0.34) {
+          const rk = 12 + hNorm * 18 + Math.max(0, light) * 34;
+          return `rgb(${Math.round(rk * 1.15)},${Math.round(rk * 0.92)},${Math.round(rk * 1.05)})`;
+        }
+        const t = Math.min(1, (heat - 0.34) / 0.55);
+        return `rgb(255,${Math.round(60 + t * 185)},${Math.round(18 + t * 110)})`;
+      }
+      if (pal === 'alpine') {
+        const sun = Math.max(0, light) * 0.65 + Math.pow(hNorm, 1.4) * 0.72 + crestBoost;
+        if (sun < 0.35) { const rk = 16 + hNorm * 28; return `rgb(${Math.round(rk)},${Math.round(rk * 1.08)},${Math.round(rk * 1.25)})`; }
+        const t = Math.min(1, (sun - 0.35) / 0.75);
+        return `rgb(${Math.round(115 + t * 140)},${Math.round(85 + t * 145)},${Math.round(32 + t * 115)})`;
+      }
+      if (pal === 'emerald') {
+        const g = 28 + hNorm * 145 + Math.max(0, light) * 58 + crestBoost * 45;
+        return `rgb(${Math.round(g * 0.14)},${Math.min(255, Math.round(g))},${Math.round(g * 0.62)})`;
+      }
+      // ice
+      const ic = 36 + hNorm * 165 + Math.max(0, light) * 55 + crestBoost * 40;
+      return `rgb(${Math.min(255, Math.round(ic * 0.58))},${Math.min(255, Math.round(ic * 0.88))},${Math.min(255, Math.round(ic * 1.15))})`;
+    }
+
+    function getWireEdgeStyle(hNorm, nx, nz, pal, isWire) {
+      if (isWire || pal === 'aurora') {
+        const [r, g, b] = getAuroraColor(nx, nz, Math.min(1, hNorm + 0.18), 1.4);
+        return `rgba(${r},${g},${b},${(0.18 + hNorm * 0.72).toFixed(2)})`;
+      }
+      if (pal === 'himalaya') return hNorm > 0.58 ? `rgba(224,242,254,${(0.16 + hNorm * 0.35).toFixed(2)})` : `rgba(110,231,183,${(0.10 + hNorm * 0.18).toFixed(2)})`;
+      if (pal === 'snowpeaks') return `rgba(186,230,253,${(0.16 + hNorm * 0.38).toFixed(2)})`;
+      if (pal === 'forest') return `rgba(74,222,128,${(0.12 + hNorm * 0.25).toFixed(2)})`;
+      if (pal === 'hyperlava' || pal === 'lava') return `rgba(251,146,60,${(0.12 + hNorm * 0.45).toFixed(2)})`;
+      if (pal === 'alpine') return `rgba(251,191,36,${(0.14 + hNorm * 0.44).toFixed(2)})`;
+      if (pal === 'emerald') return `rgba(52,211,153,${(0.20 + hNorm * 0.55).toFixed(2)})`;
+      return `rgba(125,211,252,${(0.18 + hNorm * 0.48).toFixed(2)})`;
+    }
+
+    function draw3DMountainCanvas(canvasId) {
+      const canvas = document.getElementById(canvasId);
+      if (!canvas || canvas.offsetParent === null) return;
+      const ctx = canvas.getContext('2d');
+      const dpr = window.devicePixelRatio || 1;
+      const w = canvas.clientWidth || 920;
+      const h = canvas.clientHeight || 340;
+      if (canvas.width !== Math.floor(w * dpr) || canvas.height !== Math.floor(h * dpr)) {
+        canvas.width = Math.floor(w * dpr);
+        canvas.height = Math.floor(h * dpr);
+      }
+      ctx.save();
+      ctx.scale(dpr, dpr);
+
+      const isSaver = (canvasId === 'screensaver3dCanvas');
+      const padLeft = isSaver ? 52 : 42;
+      const padRight = isSaver ? 26 : 14;
+      const padBottom = isSaver ? 82 : 24;
+      const drawW = w - padLeft - padRight;
+
+      // Sky gradient
+      const sky = ctx.createLinearGradient(0, 0, 0, h);
+      sky.addColorStop(0, '#03050a');
+      sky.addColorStop(0.52, '#060b16');
+      sky.addColorStop(1, '#030509');
+      ctx.fillStyle = sky;
+      ctx.fillRect(0, 0, w, h);
+
+      // Subtle atmospheric aura glow
+      const glowColor = currentPalette === 'himalaya' ? 'rgba(224,242,254,0.16)'
+        : currentPalette === 'hyperlava' || currentPalette === 'lava' ? 'rgba(249,115,22,0.24)'
+        : currentPalette === 'forest' || currentPalette === 'emerald' ? 'rgba(16,185,129,0.18)'
+        : currentPalette === 'aurora' || wireOnly ? 'rgba(236,72,153,0.18)'
+        : 'rgba(56,189,248,0.18)';
+      const rad = ctx.createRadialGradient(padLeft + drawW * 0.5, h * 0.44, 4, padLeft + drawW * 0.5, h * 0.44, drawW * 0.42);
+      rad.addColorStop(0, glowColor);
+      rad.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = rad;
+      ctx.fillRect(0, 0, w, h);
+
+      // Perspective camera + 360° planetary orbit
+      const horizonY = Math.max(isSaver ? 114 : 46, h * ((isSaver ? 0.31 : 0.29) + cameraPitch * 0.2));
+      const frontFloorY = h - padBottom - 4;
+      const floorSpanY = frontFloorY - horizonY;
+      const maxPeakPx = h * (isSaver ? 0.54 : 0.66) * heightGain;
+
+      const use360 = orbitEnabled || Math.abs(orbitTheta) > 0.001;
+      const cosT = Math.cos(orbitTheta);
+      const sinT = Math.sin(orbitTheta);
+
+      // Y-axis reference labels
+      ctx.font = '600 9.5px ui-monospace, monospace';
+      ctx.fillStyle = 'rgba(148,163,184,0.6)';
+      [0, 25, 50, 75, 100].forEach(pct => {
+        const gy = frontFloorY - (pct / 100) * (frontFloorY - (isSaver ? 92 : 24));
+        ctx.fillText(pct + '%', 10, gy + 3);
+        ctx.beginPath();
+        ctx.moveTo(padLeft, gy);
+        ctx.lineTo(w - padRight, gy);
+        ctx.strokeStyle = 'rgba(148,163,184,0.06)';
+        ctx.lineWidth = 1;
+        ctx.stroke();
+      });
+
+      // Project all vertices
+      const proj = Array.from({ length: NZ }, () => new Array(NX));
+      for (let z = 0; z < NZ; z++) {
+        const nzOrig = z / (NZ - 1);
+        for (let x = 0; x < NX; x++) {
+          const nxOrig = (x / (NX - 1)) * 2 - 1;
+          const val = reliefHistory[z][x];
+          if (!use360) {
+            const persp = 0.88 + nzOrig * 0.15;
+            const skew = (nzOrig - 0.5) * cameraAngle * 1.25;
+            const sx = padLeft + drawW * 0.5 + nxOrig * drawW * 0.48 * persp + skew;
+            const fy = horizonY + Math.pow(nzOrig, 1.08) * floorSpanY;
+            const elev = (val / 100) * maxPeakPx * (0.60 + nzOrig * 0.44);
+            proj[z][x] = { x: sx, y: fy - elev, val, nz: nzOrig, nx: nxOrig };
+          } else {
+            const cz = nzOrig * 2 - 1;
+            const rx = nxOrig * cosT - cz * sinT;
+            const rz = nxOrig * sinT + cz * cosT;
+            const depth = Math.max(0, Math.min(1, (rz + 1.28) / 2.56));
+            const persp = 0.74 + depth * 0.34;
+            const sx = padLeft + drawW * 0.5 + rx * drawW * 0.40 * persp;
+            const fy = horizonY + Math.pow(depth, 1.06) * floorSpanY;
+            const elev = (val / 100) * maxPeakPx * (0.55 + depth * 0.48);
+            proj[z][x] = { x: sx, y: fy - elev, val, nz: depth, nx: nxOrig };
+          }
+        }
+      }
+
+      // Sign-directed O(1) Back-to-Front Painter's Loop for perfect 360° occlusion
+      const zRev = use360 && cosT < 0;
+      const xRev = use360 && sinT < 0;
+      const zStart = zRev ? NZ - 2 : 0;
+      const zEnd = zRev ? -1 : NZ - 1;
+      const zStep = zRev ? -1 : 1;
+      const xStart = xRev ? NX - 2 : 0;
+      const xEnd = xRev ? -1 : NX - 1;
+      const xStep = xRev ? -1 : 1;
+
+      const peaks = [];
+
+      for (let z = zStart; z !== zEnd; z += zStep) {
+        for (let x = xStart; x !== xEnd; x += xStep) {
+          const p00 = proj[z][x];
+          const p10 = proj[z][x + 1];
+          const p11 = proj[z + 1][x + 1];
+          const p01 = proj[z + 1][x];
+          const avgVal = (p00.val + p10.val + p11.val + p01.val) * 0.25;
+          const hNorm = avgVal / 100;
+          const slopeX = p10.val - p00.val;
+          const slopeZ = p01.val - p00.val;
+          const crest = (p00.val - ((x > 0 ? reliefHistory[z][x - 1] : p00.val) + p10.val) * 0.5);
+
+          // Split each quad into 2 crisp triangulated mountain facets (sunlit + shadowed)
+          const slopeX2 = p11.val - p01.val;
+          ctx.beginPath();
+          ctx.moveTo(p00.x, p00.y);
+          ctx.lineTo(p10.x, p10.y);
+          ctx.lineTo(p11.x, p11.y);
+          ctx.closePath();
+          ctx.fillStyle = getQuadFillStyle(hNorm, slopeX + 1.4, slopeZ, crest, p00.nx, p00.nz, currentPalette, wireOnly);
+          ctx.fill();
+
+          ctx.beginPath();
+          ctx.moveTo(p00.x, p00.y);
+          ctx.lineTo(p11.x, p11.y);
+          ctx.lineTo(p01.x, p01.y);
+          ctx.closePath();
+          ctx.fillStyle = getQuadFillStyle(hNorm, slopeX2 - 1.4, slopeZ, crest, p00.nx, p00.nz, currentPalette, wireOnly);
+          ctx.fill();
+
+          if (showGrid || wireOnly) {
+            ctx.beginPath();
+            ctx.moveTo(p00.x, p00.y);
+            ctx.lineTo(p10.x, p10.y);
+            ctx.lineTo(p11.x, p11.y);
+            ctx.lineTo(p01.x, p01.y);
+            ctx.closePath();
+            ctx.strokeStyle = getWireEdgeStyle(hNorm, p00.nx, p00.nz, currentPalette, wireOnly);
+            ctx.lineWidth = wireOnly ? 0.85 : 0.52;
+            ctx.stroke();
+          }
+
+          // Procedural 3D Pine Micro-Cones in Himalaya & Forest valleys
+          if (!wireOnly && (currentPalette === 'forest' || currentPalette === 'himalaya') && hNorm > 0.05 && hNorm < (currentPalette === 'forest' ? 0.42 : 0.22)) {
+            if (((x * 31 + z * 17) % 19) === 0) {
+              const th = 4.5 + p00.nz * 5.0;
+              const tw = 2.0 + p00.nz * 1.9;
+              ctx.beginPath();
+              ctx.moveTo(p00.x, p00.y - th);
+              ctx.lineTo(p00.x - tw, p00.y + 1);
+              ctx.lineTo(p00.x + tw, p00.y + 1);
+              ctx.closePath();
+              ctx.fillStyle = '#15803d';
+              ctx.fill();
+            }
+          }
+
+          // Track local summits for pins & HUD callout
+          if (avgVal > 45 && z > 2 && z < NZ - 3 && x > 2 && x < NX - 3) {
+            if (p00.val >= reliefHistory[z - 1][x] && p00.val >= reliefHistory[z + 1][x] && p00.val >= reliefHistory[z][x - 1] && p00.val >= reliefHistory[z][x + 1]) {
+              const threadNum = Math.min(hwState.logicalCores - 1, Math.floor((x / NX) * hwState.logicalCores));
+              peaks.push({ x: p00.x, y: p00.y, val: Math.round(p00.val), nx: p00.nx, nz: p00.nz, threadNum });
+            }
+          }
+        }
+      }
+
+      // Volcanic ember particles in Hyper-Magma mode
+      if (!wireOnly && currentPalette === 'hyperlava') {
+        emberParticles.forEach(ep => {
+          ep.y -= ep.vy;
+          if (ep.y < 0.08) { ep.y = 0.86; ep.x = 0.15 + Math.random() * 0.7; }
+          const ex = padLeft + ep.x * drawW + Math.sin(phaseTick + ep.phase) * 8;
+          const ey = ep.y * (h - padBottom);
+          ctx.beginPath();
+          ctx.arc(ex, ey, ep.r, 0, Math.PI * 2);
+          ctx.fillStyle = 'rgba(254,240,138,0.85)';
+          ctx.fill();
+        });
+      }
+
+      // Peak Pins & Highest Summit HUD Callout
+      peaks.sort((a, b) => b.val - a.val);
+      const spaced = [];
+      for (const pk of peaks) {
+        if (spaced.length >= 8) break;
+        if (spaced.every(s => Math.hypot(s.x - pk.x, s.y - pk.y) > 42)) spaced.push(pk);
+      }
+      const mainSummit = spaced[0];
+
+      if (showPeaks && spaced.length) {
+        spaced.forEach((pk, idx) => {
+          const isMain = idx === 0;
+          const stem = isMain ? 24 : 15;
+          const col = (currentPalette === 'himalaya' || currentPalette === 'snowpeaks' || currentPalette === 'forest')
+            ? (isMain ? '#ffffff' : '#7dd3fc')
+            : (currentPalette === 'lava' || currentPalette === 'hyperlava')
+            ? (isMain ? '#fef08a' : '#fb923c')
+            : '#67e8f9';
+          ctx.beginPath();
+          ctx.moveTo(pk.x, pk.y);
+          ctx.lineTo(pk.x, pk.y - stem);
+          ctx.strokeStyle = col;
+          ctx.lineWidth = isMain ? 1.6 : 1.1;
+          ctx.stroke();
+
+          ctx.beginPath();
+          ctx.arc(pk.x, pk.y - stem - 3, isMain ? 3.2 : 2.2, 0, Math.PI * 2);
+          ctx.fillStyle = '#050811';
+          ctx.fill();
+          ctx.strokeStyle = col;
+          ctx.stroke();
+        });
+      }
+
+      if (showCallout && mainSummit) {
+        const bx = Math.min(w - 165, Math.max(54, mainSummit.x + 12));
+        const by = Math.max(isSaver ? 96 : 12, Math.min(h - padBottom - 56, mainSummit.y - 34));
+        ctx.fillStyle = 'rgba(7, 11, 22, 0.88)';
+        ctx.strokeStyle = 'rgba(56, 189, 248, 0.55)';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.roundRect(bx, by, 148, 46, 8);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.font = '700 10.5px -apple-system, system-ui, sans-serif';
+        ctx.fillStyle = '#7dd3fc';
+        ctx.fillText(`CPU Thread ${mainSummit.threadNum}`, bx + 9, by + 15);
+        ctx.font = '800 12px ui-monospace, monospace';
+        ctx.fillStyle = '#ffffff';
+        ctx.fillText(`${mainSummit.val}% Peak`, bx + 9, by + 30);
+        ctx.font = '600 9.5px ui-monospace, monospace';
+        ctx.fillStyle = '#94a3b8';
+        ctx.fillText(`${hwState.logicalCores}T · ${hwState.thermalState}`, bx + 9, by + 41);
+      }
+
+      // Bottom time / orbit axis
+      const deg = ((Math.round((orbitTheta * 180) / Math.PI) % 360) + 360) % 360;
+      const angleBadge = document.getElementById('saverAngleBadge');
+      if (angleBadge) angleBadge.textContent = `Orbit ${deg}°`;
+      ctx.font = '600 10px ui-monospace, monospace';
+      ctx.fillStyle = 'rgba(148,163,184,0.72)';
+      ctx.fillText(orbitEnabled ? `Orbit ${deg}°` : '-60 s', padLeft, h - (isSaver ? 68 : 8));
+      ctx.fillText(`${hwState.logicalCores} Logical Threads`, padLeft + drawW * 0.44, h - (isSaver ? 68 : 8));
+      ctx.fillText('Live', w - padRight - 26, h - (isSaver ? 68 : 8));
+
+      ctx.restore();
+    }
+
+    // Interactive Drag-to-Orbit on 3D Viewport
+    let isDraggingCam = false;
+    let lastDragX = 0;
+    let lastDragY = 0;
+    const vp = document.getElementById('reliefViewport');
+    vp.addEventListener('pointerdown', e => {
+      isDraggingCam = true;
+      lastDragX = e.clientX;
+      lastDragY = e.clientY;
+    });
+    window.addEventListener('pointermove', e => {
+      if (!isDraggingCam) return;
+      const dx = e.clientX - lastDragX;
+      const dy = e.clientY - lastDragY;
+      lastDragX = e.clientX;
+      lastDragY = e.clientY;
+      orbitTheta += dx * 0.008;
+      cameraPitch = Math.max(-0.45, Math.min(0.45, cameraPitch + dy * 0.004));
+    });
+    window.addEventListener('pointerup', () => { isDraggingCam = false; });
+    vp.addEventListener('dblclick', () => toggleNativeFullscreen());
+
+    // =========================================================================
+    // 4. CONTROLS, PULLDOWNS, DRAG-AND-DROP GAUGES, FULLSCREEN & SCREENSAVER
+    // =========================================================================
+    window.setPalette = function (pal) {
+      if (!paletteNames[pal]) return;
+      currentPalette = pal;
+      ['topBiomeSelect', 'sideBiomeSelect', 'saverBiomeSelect'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.value = pal;
+      });
+      const b = document.getElementById('saverBiomeBadge');
+      if (b) b.textContent = paletteNames[pal];
+      try { localStorage.setItem('nala_hws3_biome', pal); } catch (_) {}
+    };
+
+    function cyclePalette() {
+      const idx = (paletteOrder.indexOf(currentPalette) + 1) % paletteOrder.length;
+      setPalette(paletteOrder[idx]);
+    }
+
+    function toggleOrbit360() {
+      orbitEnabled = !orbitEnabled;
+      document.getElementById('swOrbit').classList.toggle('on', orbitEnabled);
+      document.getElementById('btnOrbitTop').classList.toggle('active', orbitEnabled);
+      document.getElementById('saverOrbitBtn').textContent = orbitEnabled ? '🪐 360° Orbit: EIN' : '🪐 360° Orbit: AUS';
+    }
+
+    function toggleWireOnly() {
+      wireOnly = !wireOnly;
+      document.getElementById('btnWireTop').classList.toggle('active', wireOnly);
+    }
+
+    function setPaused(p) {
+      isPaused = p;
+      document.getElementById('btnPlayLive').className = p ? 'btn-action btn-ghost' : 'btn-action btn-sky';
+      document.getElementById('btnPause').className = p ? 'btn-action btn-sky' : 'btn-action btn-ghost';
+      document.getElementById('liveDotBadge').textContent = p ? '⏸ Pausiert' : '● Live 60 FPS';
+    }
+
+    function triggerSpike() { spikeBoost = 46; }
+
+    function resetCameraAndOrbit() {
+      orbitTheta = 0.25;
+      cameraPitch = 0.0;
+      cameraAngle = 0.0;
+    }
+
+    function stepPerspective() {
+      orbitTheta += Math.PI / 4;
+    }
+
+    function setSizeMode(mode) {
+      document.body.classList.remove('size-s', 'size-l');
+      if (mode === 's') document.body.classList.add('size-s');
+      if (mode === 'l') document.body.classList.add('size-l');
+      ['s', 'm', 'l'].forEach(m => document.getElementById('sz-' + m).classList.toggle('active', m === mode));
+    }
+
+    function toggleFreeResize() {
+      const on = document.body.classList.toggle('free-resize');
+      document.getElementById('sz-free').classList.toggle('active', on);
+    }
+
+    function scrollToEl(id) {
+      const el = document.getElementById(id);
+      if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+
+    function postNative(payload) {
+      if (window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.nalaNative) {
+        window.webkit.messageHandlers.nalaNative.postMessage(payload);
+        return true;
+      }
+      return false;
+    }
+
+    window.toggleNativeFullscreen = function () {
+      if (postNative({ action: 'toggleFullscreen' })) return;
+      if (!document.fullscreenElement) {
+        document.documentElement.requestFullscreen?.().catch(() => {});
+      } else {
+        document.exitFullscreen?.().catch(() => {});
+      }
+    };
+
+    window.openScreensaver = function (withOrbit) {
+      saverOpen = true;
+      if (withOrbit) {
+        orbitEnabled = true;
+        document.getElementById('swOrbit').classList.add('on');
+        document.getElementById('btnOrbitTop').classList.add('active');
+        document.getElementById('saverOrbitBtn').textContent = '🪐 360° Orbit: EIN';
+      }
+      document.getElementById('saverOverlay').classList.add('open');
+      if (!postNative({ action: 'enterFullscreen' })) {
+        document.documentElement.requestFullscreen?.().catch(() => {});
+      }
+    };
+
+    window.closeScreensaver = function () {
+      saverOpen = false;
+      document.getElementById('saverOverlay').classList.remove('open');
+      if (!postNative({ action: 'exitFullscreen' })) {
+        if (document.fullscreenElement) document.exitFullscreen?.().catch(() => {});
+      }
+    };
+
+    function installMacScreenSaver() {
+      if (!postNative({ action: 'installScreenSaver' })) {
+        alert('Starte die native NALA-HWSensors.app (dist/NALA-HWSensors.app), um NALA-HWSensors.saver automatisch nach ~/Library/Screen Savers/ zu installieren.');
+      }
+    }
+
+    function openSettingsModal() { document.getElementById('settingsModal').classList.add('open'); }
+    function closeSettingsModal() { document.getElementById('settingsModal').classList.remove('open'); }
+
+    function saveOptionalRemoteNode() {
+      const name = document.getElementById('inpNodeName').value.trim();
+      const endpoint = document.getElementById('inpNodeEndpoint').value.trim();
+      const token = document.getElementById('inpNodeToken').value.trim();
+      if (!name || !endpoint) return;
+      if (!postNative({ action: 'addRemoteNode', name, endpoint, token })) {
+        alert('Keychain-Speicherung ist in der nativen macOS App (NALA-HWSensors.app) aktiv.');
+      }
+      document.getElementById('inpNodeName').value = '';
+      document.getElementById('inpNodeEndpoint').value = '';
+      document.getElementById('inpNodeToken').value = '';
+    }
+
+    function removeRemoteNode(id) {
+      postNative({ action: 'removeRemoteNode', id });
+    }
+
+    document.addEventListener('keydown', e => {
+      if (e.key === 'Escape' && saverOpen) closeScreensaver();
+      if (e.key === 'F11') { e.preventDefault(); toggleNativeFullscreen(); }
+    });
+
+    // Drag & Drop Reordering for Gauge Cards
+    let dragSrcCard = null;
+    const strip = document.getElementById('gaugeStrip');
+    const defaultOrder = Array.from(strip.children).map(el => el.dataset.cardId);
+
+    function wireDragCards() {
+      Array.from(strip.children).forEach(card => {
+        card.addEventListener('dragstart', () => { dragSrcCard = card; card.style.opacity = '0.5'; });
+        card.addEventListener('dragend', () => { card.style.opacity = '1'; Array.from(strip.children).forEach(c => c.classList.remove('drag-over')); });
+        card.addEventListener('dragover', e => { e.preventDefault(); card.classList.add('drag-over'); });
+        card.addEventListener('dragleave', () => card.classList.remove('drag-over'));
+        card.addEventListener('drop', e => {
+          e.preventDefault();
+          card.classList.remove('drag-over');
+          if (dragSrcCard && dragSrcCard !== card) {
+            const kids = Array.from(strip.children);
+            if (kids.indexOf(dragSrcCard) < kids.indexOf(card)) strip.insertBefore(dragSrcCard, card.nextSibling);
+            else strip.insertBefore(dragSrcCard, card);
+          }
+        });
+      });
+    }
+    wireDragCards();
+
+    function resetGaugeOrder() {
+      defaultOrder.forEach(id => {
+        const el = strip.querySelector(`[data-card-id="${id}"]`);
+        if (el) strip.appendChild(el);
+      });
+      document.body.classList.remove('free-resize', 'size-s', 'size-l');
+      setSizeMode('m');
+      document.getElementById('sz-free').classList.remove('active');
+    }
+
+    // URL query parameters (used by macOS .saver ScreenSaverView!)
+    const qs = new URLSearchParams(window.location.search);
+    const savedBiome = qs.get('biome') || (() => { try { return localStorage.getItem('nala_hws3_biome'); } catch (_) { return null; } })();
+    if (savedBiome && paletteNames[savedBiome]) setPalette(savedBiome);
+    if (qs.get('orbit') === '0') toggleOrbit360();
+    if (qs.get('theta')) orbitTheta = parseFloat(qs.get('theta')) || 0.25;
+    if (qs.get('saver') === '1') {
+      saverOpen = true;
+      document.getElementById('saverOverlay').classList.add('open');
+    }
+
+    // Initial UI sync & native request
+    syncAllMetricsToDOM();
+    postNative({ action: 'requestInitialSync' });
+
+    // Localhost-only telemetry polling when served by the native Windows (.exe) or Ubuntu (.deb) Rust engine
+    if (window.location.protocol === 'http:' && (window.location.hostname === '127.0.0.1' || window.location.hostname === 'localhost')) {
+      async function pollLocalRustTelemetry() {
+        try {
+          const resp = await fetch('/api/telemetry', { cache: 'no-store' });
+          if (resp.ok) {
+            const payload = await resp.json();
+            window.updateNativeTelemetry(payload);
+          }
+        } catch (_) {}
+      }
+      pollLocalRustTelemetry();
+      setInterval(pollLocalRustTelemetry, 1250);
+    }
+
+    // Main 60 FPS Render Loop
+    function frameLoop() {
+      stepTerrainSimulation();
+      if (orbitEnabled && !isPaused) {
+        orbitTheta += 0.0038 * orbitSpeed;
+      }
+      if (!tickerPaused) {
+        const tEl = document.getElementById('tickerText');
+        if (tEl) {
+          tickerX -= 0.75 * tickerSpeed;
+          const half = tEl.scrollWidth / 2;
+          if (half > 40 && Math.abs(tickerX) >= half) tickerX = 0;
+          tEl.style.transform = `translateX(${tickerX}px)`;
+        }
+      }
+      if (saverOpen) draw3DMountainCanvas('screensaver3dCanvas');
+      else draw3DMountainCanvas('relief3dCanvas');
+      requestAnimationFrame(frameLoop);
+    }
+    requestAnimationFrame(frameLoop);
+  </script>
+</body>
+</html>
